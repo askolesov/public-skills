@@ -37,6 +37,9 @@ is a proposal on the panel.
    - **Notifications** (`notify.banner`, quiet hours) and **handoffs** (`handoff`: claude-mux group, working
      directory, whether a handed-off tab is asked to load `tab-state` and keep its tab note current —
      Recommended: yes, used only when claude-mux has `tab note` — the rules line, `tickets`).
+   - **Where its state lives** (`data_dir`): default `~/bots/planner` (asks, logs, cursors; a local git repo, never
+     pushed) — any folder the user prefers. To move it later: stop the bot, move the folder, `setup.py set data_dir
+     '"<new path>"'`, start again.
    - Data backup (`backup.dir`), panel port (8772).
 4. **Write it**: `python3 $P/setup.py write - <<'JSON'` … `JSON` (into `$C/config.json`; the generated panel key
    and any key / token / secret / password go to `$C/.secrets.json`, mode 600); later
@@ -69,7 +72,7 @@ is a proposal on the panel.
 | `handoff.ask_tab_state` | true (Recommended) | the handed-off tab is asked to load `tab-state` and keep its tab note current (only when claude-mux has `tab note`) |
 | `mux.name` / `panel_tab` / `open_panel` | `planner` / `planner panel` / true | tab names in claude-mux |
 | `panel.port` / `panel.key` | 8772 / generated, in `.secrets.json` | `http://127.0.0.1:<port>/?k=<key>` |
-| `data_dir`, `backup.dir`, `backup.mount_command` | `~/bots/planner`, —, — | data folder and its bundle backup |
+| `data_dir`, `backup.dir`, `backup.mount_command` | `~/bots/planner`, —, — | where the bot's state lives (asked at setup; any folder) and its bundle backup |
 
 ### The config folder (`~/.config/bot/`)
 

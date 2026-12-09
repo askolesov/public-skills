@@ -47,6 +47,9 @@ this session are fine** (a dialog or plain questions); once running, every quest
    - **Language** (`language`): `auto` (Recommended — follow the language of where each text goes, see §1) or
      a fixed language code.
    - Topic keys (`topics`): your GitHub org for short `repo#12`, tracker project keys, extra patterns.
+   - **Where its state lives** (`data_dir`): default `~/bots/secretary` (asks, logs, cursors; a local git repo, never
+     pushed) — any folder the user prefers. To move it later: stop the bot, move the folder, `setup.py set data_dir
+     '"<new path>"'`, start again.
    - Data backup (`backup.dir`, optional `mount_command`), panel port (8771).
 4. **Write it**: `python3 $S/setup.py write - <<'JSON'` … `JSON` (deep-merged into `$C/config.json`; the panel
    key is generated and, like any key / token / secret / password in the JSON, goes to `$C/.secrets.json`). One setting later: `python3 $S/setup.py set reviews.level '"comment"'`, or edit the
@@ -81,7 +84,7 @@ this session are fine** (a dialog or plain questions); once running, every quest
 | `mux.name` / `panel_tab` / `open_panel` | `secretary` / `secretary panel` / true | tab names in claude-mux |
 | `panel.port` / `panel.key` | 8771 / generated, in `.secrets.json` | the panel, `http://127.0.0.1:<port>/?k=<key>` |
 | `schedule.hourly` / `weekly_review` | true / Monday 10:00 | timer events |
-| `data_dir`, `backup.dir`, `backup.mount_command` | `~/bots/secretary`, —, — | data folder and its bundle backup |
+| `data_dir`, `backup.dir`, `backup.mount_command` | `~/bots/secretary`, —, — | where the bot's state lives (asked at setup; any folder) and its bundle backup |
 
 ### The config folder (`~/.config/bot/`)
 
