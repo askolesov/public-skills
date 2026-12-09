@@ -1,0 +1,25 @@
+{
+ "_required": ["sources", "reviews.level", "notify.banner", "handoff.enabled", "panel.key"],
+ "panel": {"port": 8771},
+ "data_dir": null,
+ "backup": {"dir": null, "mount_command": null},
+ "sources": {
+  "slack": {"enabled": false, "client_id": null, "token_file": null, "redirect_port": 3118, "every": 60,
+            "lookback_hours": 24},
+  "github": {"enabled": false, "every": 120, "fresh_days": 3, "repos": []},
+  "tick": {},
+  "panel": {}
+ },
+ "topics": {"default_owner": null, "issue_projects": [], "issue_prefix": "jira", "patterns": []},
+ "reviews": {"level": "off", "small_lines": 200, "big_lines": 500, "request_changes_on_critical": true,
+             "team_requests": "digest", "danger_paths": []},
+ "autonomy": {"reply_facts": true, "reply_mark": " 🤖", "never_alone_to": [], "close_handled_copies": true,
+              "investigate": true, "expire_days": 3},
+ "notify": {"banner": "none", "terminal_notifier": null, "push_command": [], "push_for": ["urgent", "dm"],
+            "escalate_after_min": 15, "quiet_hours": []},
+ "handoff": {"enabled": false, "group": "now", "cwd": null, "ask_tab_state": true,
+             "rules": "Ask me in this tab before any merge, production change or message to a person.",
+             "tickets": null},
+ "mux": {"name": "secretary", "panel_tab": "secretary panel", "open_panel": true},
+ "schedule": {"hourly": true, "weekly_review": {"weekday": 0, "from": "10:00"}}
+}
