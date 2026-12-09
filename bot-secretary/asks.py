@@ -7,8 +7,8 @@ status (open|answered|auto|expired), answer, reply_to, mermaid, ticket, push_id,
 
   python3 asks.py add - <<'EOF' … EOF       add (JSON on stdin; idempotent on key); prints the ask
   python3 asks.py update <id> -              merge JSON fields from stdin into an open ask
-  python3 asks.py answer <id> '<json>'       record the user's answer; prints the ask, or null if not open
-  python3 asks.py close <id> <status> [note] auto | expired | answered
+  python3 asks.py answer <id> -              record the user's answer; prints the ask, or null if not open
+  python3 asks.py close <id> <status> [-]    note on stdin; auto | expired | answered
   python3 asks.py open                       open asks, urgent first, then oldest
 """
 import json
@@ -92,9 +92,9 @@ def main(argv):
     elif cmd == "update" and len(args) == 2:
         result = update(args[0], json.loads(sys.stdin.read() if args[1] == "-" else args[1]))
     elif cmd == "answer" and len(args) == 2:
-        result = answer(args[0], json.loads(args[1]))
+        result = answer(args[0], json.loads(sys.stdin.read() if args[1] == "-" else args[1]))
     elif cmd == "close" and len(args) >= 2:
-        result = close(args[0], args[1], " ".join(args[2:]))
+        result = close(args[0], args[1], sys.stdin.read().strip() if args[2:] == ["-"] else " ".join(args[2:]))
     elif cmd == "open":
         result = open_asks()
     else:

@@ -2,6 +2,8 @@
 
   python3 notify.py banner --title T --message M [--urgent] [--url U]
   python3 notify.py push --text T [--urgent]      prints the push id (store it on the ask as push_id)
+  python3 notify.py banner|push -                 the same, as JSON on stdin ({"title","message","url","urgent"}
+                                                  / {"text","urgent"}): the form for any text from other people
   python3 notify.py face --summary "<last thing done>"   writes status.json
 
 Config `notify`:
@@ -99,6 +101,15 @@ def face(summary):
 
 
 def main(argv):
+    if len(argv) == 2 and argv[1] == "-" and argv[0] in ("banner", "push"):
+        # Text that came from other people goes in as JSON on stdin, never on the command line.
+        d = json.loads(sys.stdin.read())
+        if argv[0] == "banner":
+            print(json.dumps({"banner": banner(d["title"], d["message"], persistent=bool(d.get("urgent")),
+                                               url=d.get("url"))}))
+        else:
+            print(push(d["text"], urgent=bool(d.get("urgent"))) or "")
+        return 0
     p = argparse.ArgumentParser(prog="notify.py")
     sub = p.add_subparsers(dest="cmd", required=True)
     b = sub.add_parser("banner")

@@ -33,6 +33,17 @@ class BoardTest(unittest.TestCase):
     def test_check_valid_board_empty(self):
         self.assertEqual(board.check(sample()), [])
 
+    def test_check_ids_safe_for_command_lines(self):
+        for good in ("ABC-12", "pr:acme/repo#2", "ops#2757", "x.y_z@1"):
+            b = sample()
+            b["items"][0]["id"] = good
+            b["items"][2]["parent"] = good
+            self.assertEqual(board.check(b), [], good)
+        for bad in ("a b", "x'y", "$(rm)", "#1", "a`b`", ""):
+            b = sample()
+            b["items"][4]["id"] = bad
+            self.assertTrue(any("id must" in p for p in board.check(b)), bad)
+
     def test_check_reports_bad_band_and_dup_id(self):
         b = sample()
         b["items"][0]["band"] = "soon"

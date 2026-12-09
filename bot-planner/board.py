@@ -26,6 +26,7 @@ ITEM_STATUS = {"todo", "doing", "waiting", "parked", "done"}
 BANDS = ("today", "week", "later", "dormant")
 SIZES = {"S", "M", "L", None}
 LINK_KIND = re.compile(r"^[a-z][a-z0-9-]{0,19}$")
+SAFE_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:/#@-]{0,119}$")  # quoted on command lines: no quotes, $ or spaces
 DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 STR_KEYS = {"goal": ("id", "title", "why"), "item": ("id", "title", "next", "reason")}
 OPT_STR_KEYS = {"goal": (), "item": ("goal", "parent", "waiting_on")}
@@ -56,6 +57,8 @@ def check(b):
                          if r.get(k) is not None and not isinstance(r.get(k), str)]
             if r.get("due") is not None and not (isinstance(r["due"], str) and DATE.match(r["due"])):
                 problems.append(f"{name}: due must be YYYY-MM-DD or null")
+            if not (isinstance(r.get("id"), str) and SAFE_ID.match(r["id"])):
+                problems.append(f"{name}: id must start with a letter or digit and hold only letters, digits and . _ : / # @ - (it goes on command lines)")
             if r.get("id") in ids:
                 problems.append(f"{name}: duplicate id")
             ids.add(r.get("id"))

@@ -23,6 +23,16 @@ class CardTest(unittest.TestCase):
             self.assertIn('value="yes" class=rec>', html)
             self.assertLess(html.index(">Yes<"), html.index(">No<"))
 
+    def test_enter_in_text_box_submits_answer_not_recommended(self):
+        html = pk.ask_card(self.ASK, "k", "secretary")
+        first = html.index('<button')
+        self.assertTrue(html.startswith('<button name="choice" value="free"', first))
+
+    def test_mermaid_pinned_with_integrity(self):
+        self.assertNotIn("mermaid@11/", pk.MERMAID_JS)
+        self.assertIn('s.integrity="sha384-', pk.MERMAID_JS)
+        self.assertRegex(pk.MERMAID_URL, r"mermaid@\d+\.\d+\.\d+/")
+
     def test_escapes_and_free_answer_and_handoff(self):
         html = pk.ask_card(self.ASK, "k", "secretary")
         self.assertIn("&lt;b&gt;x&lt;/b&gt;", html)
