@@ -33,6 +33,17 @@ class BoardTest(unittest.TestCase):
     def test_check_valid_board_empty(self):
         self.assertEqual(board.check(sample()), [])
 
+    def test_check_ids_safe_for_command_lines(self):
+        for good in ("ABC-12", "pr:acme/repo#2", "ops#2757", "x.y_z@1"):
+            b = sample()
+            b["items"][0]["id"] = good
+            b["items"][2]["parent"] = good
+            self.assertEqual(board.check(b), [], good)
+        for bad in ("a b", "x'y", "$(rm)", "#1", "a`b`", ""):
+            b = sample()
+            b["items"][4]["id"] = bad
+            self.assertTrue(any("id must" in p for p in board.check(b)), bad)
+
     def test_check_reports_bad_band_and_dup_id(self):
         b = sample()
         b["items"][0]["band"] = "soon"
@@ -56,16 +67,16 @@ class BoardTest(unittest.TestCase):
     def test_save_refuses_invalid_and_keeps_prev(self):
         with tempfile.TemporaryDirectory() as d:
             p = os.path.join(d, "board.json")
-            board.save(p, sample())
-            second = sample()
-            second["built"] = "2026-12-06T18:00:00+04:00"
+            board.save(p, dict(sample(), notes="first"))
+            second = dict(sample(), notes="second")
             board.save(p, second)
-            self.assertEqual(json.load(open(os.path.join(d, "board.prev.json")))["built"], "2026-12-06T17:00:00+04:00")
+            self.assertEqual(json.load(open(os.path.join(d, "board.prev.json")))["notes"], "first")
             bad = copy.deepcopy(second)
             bad["items"][0]["band"] = "soon"
             with self.assertRaises(ValueError):
                 board.save(p, bad)
-            self.assertEqual(board.load(p)["built"], "2026-12-06T18:00:00+04:00")
+            self.assertEqual(board.load(p)["notes"], "second")
+            self.assertNotEqual(board.load(p)["built"], "2026-12-06T17:00:00+04:00")  # stamped at save
 
     def test_now_view_order_and_breadcrumb(self):
         view = board.now_view(sample())
@@ -106,12 +117,10 @@ class BoardTest(unittest.TestCase):
     def test_load_falls_back_to_prev(self):
         with tempfile.TemporaryDirectory() as d:
             p = os.path.join(d, "board.json")
-            board.save(p, sample())
-            second = sample()
-            second["built"] = "2026-12-06T18:00:00+04:00"
-            board.save(p, second)
+            board.save(p, dict(sample(), notes="first"))
+            board.save(p, dict(sample(), notes="second"))
             open(p, "w").write('{"built": 1, "goals": [], "items": null}')
-            self.assertEqual(board.load(p)["built"], "2026-12-06T17:00:00+04:00")
+            self.assertEqual(board.load(p)["notes"], "first")
 
     def test_save_cli_refuses_invalid(self):
         with tempfile.TemporaryDirectory() as d:

@@ -99,8 +99,9 @@ and nothing to do.
 - **approve** → `gh pr review <url> --approve` (a medium finding may go as `--body`). Asked in chat: a reaction
   on the asker's message if the chat tools allow it, no reply. A local source's note may say more (where the ask
   came from and how it closes there).
-- **comment** → `gh pr review <url> --comment --body "<the drafted comment>"`.
-- **request changes** → `gh pr review <url> --request-changes --body "<their note or your line>"`.
+- **comment** → `gh pr review <url> --comment --body-file - <<'BODY_<random>'` … the drafted comment … `BODY_<random>`.
+- **request changes** → `gh pr review <url> --request-changes --body-file - <<'BODY_<random>'` … their note or your
+  line … `BODY_<random>` (text never goes inside `--body "…"`: SKILL.md §4).
 - **look myself** (the user's choice on an ask) → close the ask; nothing else.
 
 Never merge. Never approve a big / architectural / dangerous PR without the user's click.

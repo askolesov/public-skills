@@ -18,7 +18,7 @@
               "investigate": true, "expire_days": 3},
  "notify": {"banner": "none", "terminal_notifier": null, "push_command": [], "push_for": ["urgent", "dm"],
             "escalate_after_min": 15, "quiet_hours": []},
- "handoff": {"enabled": false, "group": "now", "cwd": null, "ask_tab_state": true,
+ "handoff": {"enabled": false, "group": null, "cwd": null, "ask_tab_state": true,
              "rules": "Ask me in this tab before any merge, production change or message to a person.",
              "tickets": null},
  "mux": {"name": "secretary", "panel_tab": "secretary panel", "open_panel": true},

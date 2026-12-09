@@ -17,7 +17,7 @@
                "no_cooldown_days": 14, "later_cooldown_days": 3},
  "notify": {"banner": "none", "terminal_notifier": null, "push_command": [], "push_for": [],
             "escalate_after_min": 0, "quiet_hours": []},
- "handoff": {"enabled": false, "group": "now", "cwd": null, "ask_tab_state": true,
+ "handoff": {"enabled": false, "group": null, "cwd": null, "ask_tab_state": true,
              "rules": "Ask me in this tab before any merge, production change or message to a person.",
              "tickets": null},
  "mux": {"name": "planner", "panel_tab": "planner panel", "open_panel": true},

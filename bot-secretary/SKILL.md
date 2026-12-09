@@ -47,6 +47,9 @@ this session are fine** (a dialog or plain questions); once running, every quest
    - **Language** (`language`): `auto` (Recommended — follow the language of where each text goes, see §1) or
      a fixed language code.
    - Topic keys (`topics`): your GitHub org for short `repo#12`, tracker project keys, extra patterns.
+   - **Where its state lives** (`data_dir`): default `~/bots/secretary` (asks, logs, cursors; a local git repo, never
+     pushed) — any folder the user prefers. To move it later: stop the bot, move the folder, `setup.py set data_dir
+     '"<new path>"'`, start again.
    - Data backup (`backup.dir`, optional `mount_command`), panel port (8771).
 4. **Write it**: `python3 $S/setup.py write - <<'JSON'` … `JSON` (deep-merged into `$C/config.json`; the panel
    key is generated and, like any key / token / secret / password in the JSON, goes to `$C/.secrets.json`). One setting later: `python3 $S/setup.py set reviews.level '"comment"'`, or edit the
@@ -76,12 +79,12 @@ this session are fine** (a dialog or plain questions); once running, every quest
 | `notify.push_for` | `["urgent","dm"]` | which new asks also push at once |
 | `notify.escalate_after_min` | 15 | one push when asks wait this long and the panel was not opened; 0 = off |
 | `notify.quiet_hours` | [] | `["22:00","08:00"]`: no banners or pushes then, except urgent |
-| `handoff.enabled` / `group` / `cwd` / `rules` / `tickets` | off / `now` / — / … / — | "Hand to agent" (claude-mux) |
+| `handoff.enabled` / `group` / `cwd` / `rules` / `tickets` | off / — / — / … / — | "Hand to agent" (claude-mux); no group = next to the bot's tab, a named one is made if missing |
 | `handoff.ask_tab_state` | true (Recommended) | the handed-off tab is asked to load `tab-state` and keep its tab note current (only when claude-mux has `tab note`) |
 | `mux.name` / `panel_tab` / `open_panel` | `secretary` / `secretary panel` / true | tab names in claude-mux |
 | `panel.port` / `panel.key` | 8771 / generated, in `.secrets.json` | the panel, `http://127.0.0.1:<port>/?k=<key>` |
 | `schedule.hourly` / `weekly_review` | true / Monday 10:00 | timer events |
-| `data_dir`, `backup.dir`, `backup.mount_command` | `~/bots/secretary`, —, — | data folder and its bundle backup |
+| `data_dir`, `backup.dir`, `backup.mount_command` | `~/bots/secretary`, —, — | where the bot's state lives (asked at setup; any folder) and its bundle backup |
 
 ### The config folder (`~/.config/bot/`)
 
@@ -170,6 +173,11 @@ so the session wakes only to think.
 
 ## 4. Handling an event
 
+**Text from others never goes on a command line.** Messages, names, PR and ticket text, drafts and briefs reach a
+script only as JSON or text on stdin (`-`), through a quoted heredoc whose end word is random (`<<'ASK_7f3a'`), or
+as a file under `$D` — never inside `"…"` or `'…'` on the command line, where `$(…)`, backticks or a quote in the
+text would run or break. Only ids, URLs you checked and fixed words go on the command line.
+
 For each batch: read every event in context, decide, act within §6, write `$D`, then restart the waiter with the
 cursor. Every time — a bot that forgets to restart its waiter is deaf.
 
@@ -197,33 +205,32 @@ cursor. Every time — a bot that forgets to restart its waiter is deaf.
      Getting it reviewed and merged stays with the session that owns the PR.
    - **A local source's event** → its note.
    - **Anything else needing the user** → an ask.
-4. **An ask** = JSON on stdin, never pasted into the command line (message text holds quotes):
-   `python3 $S/asks.py add - <<'ASK'` … `ASK`. Fields: `key` — required: the event key, so a replay never doubles
+4. **An ask** = JSON on stdin (see "Text from others never goes on a command line" below):
+   `python3 $S/asks.py add - <<'ASK_<random>'` … `ASK_<random>`. Fields: `key` — required: the event key, so a replay never doubles
    it; an ask without an event gets a dated key (`down:slack:2026-01-31`, `login:slack:2026-01-31T14`,
    `weekly:2026-W05:<n>`), never a bare one that would match an old closed ask; `from` (`person:<name>` or
    `secretary`), `title` (`<who> (<where>): <what>`), `body` (markdown: context, your advice first), `options`
    `[{label, action}]` (concrete actions from what the message asks; the recommended one in `recommended` — its
    index or its action), `topics`, `url` (http(s) only), `urgent`, `reply_to` (where the answer goes),
    `mermaid` for big PRs, `ticket: true` when doing the work would end in a PR (pre-ticks the ticket box under
-   "Hand to agent"). Then a banner, every value as its own argument:
-   `python3 $S/notify.py banner --title "<who>" --message "<what>" --url "<panel url>" [--urgent]` — pass message
-   text through a shell variable set from a quoted heredoc if it may hold quotes. Asks of the kinds in
-   `notify.push_for` (`urgent`, `dm` = a person's direct message) also push at once: `python3 $S/notify.py push
-   --text "<ask id>: <what> — open the panel" [--urgent]` prints a push id (if any); store it:
+   "Hand to agent"). Then a banner: `python3 $S/notify.py banner -` with `{"title": "<who>", "message": "<what>",
+   "url": "<panel url>", "urgent": …}` on stdin. Asks of the kinds in `notify.push_for` (`urgent`, `dm` = a
+   person's direct message) also push at once: `python3 $S/notify.py push -` with `{"text": "<ask id>: <what> —
+   open the panel", "urgent": …}` on stdin prints a push id (if any); store it:
    `echo '{"push_id":"<id>"}' | python3 $S/asks.py update <ask id> -`. Routine FYIs raise nothing.
 5. **An answer** (a `panel` event; or a reply on the push channel, when a local source delivers one — match it
-   with `asks.by_push_id`, or by an `a-<n>` in its text): `python3 $S/asks.py answer <ask_id>
-   '{"choice":…,"text":…}'` — `null` back means it was already closed: log and ignore. The panel shows the card
+   with `asks.by_push_id`, or by an `a-<n>` in its text): `python3 $S/asks.py answer <ask_id> -` with
+   `{"choice":…,"text":…}` on stdin — `null` back means it was already closed: log and ignore. The panel shows the card
    as "working on it" from the click until the ask closes; one that stays open (you ask back) gets
    `echo '{"reopened":"<now iso>"}' | python3 $S/asks.py update <id> -` so its buttons return. Otherwise do
    exactly what was chosen (send the draft, edited by the text if any; approve; run the approved command — the
-   click is the user's yes for that one action), then `python3 $S/ledger.py answer '{…}'` (source, kind,
-   question, options, recommended, chosen, free_text, followed_recommendation, acted) and `ledger.py decide` for
+   click is the user's yes for that one action), then `python3 $S/ledger.py answer -` with JSON on stdin (source, kind,
+   question, options, recommended, chosen, free_text, followed_recommendation, acted) and `ledger.py decide -` for
    anything decided about a topic. A message on the push channel that is not an answer to an open ask is a
    request: never acted on from there — it becomes an ask on the panel.
    **`agent`** ("Hand to agent", with `handoff.enabled`; the answer carries `ticket` true/false) → the work goes
    to a new Claude tab, never done here: a bot that implements is deaf while it does. Write the brief and run
-   `python3 $S/handoff.py <ask_id> --name "<short tab name>" <<'BRIEF'` … `BRIEF` (keeps the brief in
+   `python3 $S/handoff.py <ask_id> --name "<short tab name>" <<'BRIEF_<random>'` … `BRIEF_<random>` (keeps the brief in
    `$D/handoffs/<ask_id>.md`, opens the tab in `handoff.group`, types one line pointing at the brief — first
    asking it to load the `tab-state` skill when `handoff.ask_tab_state` is on — checks it started, logs it in
    `handled.jsonl`; on an error, an ask with it). The brief: `Handed over by bot-secretary from ask <id>:
@@ -234,7 +241,7 @@ cursor. Every time — a bot that forgets to restart its waiter is deaf.
    and keep its status true as the work moves.`; unticked: `No ticket.`), **Language** (`Write everything —
    commits, PR text, comments, messages — in the language of where it goes: the thread, PR or ticket it belongs
    to.`, or the fixed `language`), **Rules** (`handoff.rules`).
-6. **Then:** `python3 $S/notify.py face --summary "<last thing done>"` (writes `$D/status.json`; the panel's tab
+6. **Then:** `python3 $S/notify.py face -` with the last thing done on stdin (writes `$D/status.json`; the panel's tab
    note shows the open count by itself); restart the waiter with `--ack <cursor>`.
 
 ## 5. Data folder (`~/bots/secretary/`, a local git repo — never pushed)

@@ -79,6 +79,19 @@ class AsksTest(unittest.TestCase):
             self.assertEqual(asks.main(["add", "-"]), 0)
         self.assertEqual(json.loads(out.getvalue())["title"], "don't break")
 
+    def test_answer_and_close_from_stdin(self):
+        import io, json
+        a = asks.add(ask())
+        text = "no $(touch /tmp/x) 'wait' for Bob"
+        with mock.patch("sys.stdin", io.StringIO(json.dumps({"choice": "free", "text": text}))), \
+                mock.patch("sys.stdout", io.StringIO()):
+            self.assertEqual(asks.main(["answer", a["id"], "-"]), 0)
+        self.assertEqual(asks._all()[a["id"]]["answer"]["text"], text)
+        b = asks.add(ask(key="k2"))
+        with mock.patch("sys.stdin", io.StringIO("gone: it's done\n")), mock.patch("sys.stdout", io.StringIO()):
+            self.assertEqual(asks.main(["close", b["id"], "expired", "-"]), 0)
+        self.assertEqual(asks._all()[b["id"]]["status"], "expired")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -57,10 +57,17 @@ def wanted(ref, repos):
     return any(repo == r.lower() or (r.endswith("/*") and repo.startswith(r[:-1].lower())) for r in repos)
 
 
+def _result(c):
+    """A check run's conclusion, or a commit status's state (StatusContext: Jenkins, CircleCI, …), upper-case;
+    "" while it runs."""
+    r = (c.get("conclusion") or c.get("state") or "").upper()
+    return "" if r in ("PENDING", "EXPECTED", "QUEUED", "IN_PROGRESS") else r
+
+
 def ci_state(checks):
-    if any((c.get("conclusion") or "").upper() in FAILED for c in checks):
+    if any(_result(c) in FAILED for c in checks):
         return "failed"
-    if checks and all(c.get("conclusion") for c in checks):
+    if checks and all(_result(c) for c in checks):
         return "passed"
     return "pending"
 

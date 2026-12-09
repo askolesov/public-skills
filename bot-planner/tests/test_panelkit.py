@@ -23,6 +23,16 @@ class CardTest(unittest.TestCase):
             self.assertIn('value="yes" class=rec>', html)
             self.assertLess(html.index(">Yes<"), html.index(">No<"))
 
+    def test_enter_in_text_box_submits_answer_not_recommended(self):
+        html = pk.ask_card(self.ASK, "k", "secretary")
+        first = html.index('<button')
+        self.assertTrue(html.startswith('<button name="choice" value="free"', first))
+
+    def test_mermaid_pinned_with_integrity(self):
+        self.assertNotIn("mermaid@11/", pk.MERMAID_JS)
+        self.assertIn('s.integrity="sha384-', pk.MERMAID_JS)
+        self.assertRegex(pk.MERMAID_URL, r"mermaid@\d+\.\d+\.\d+/")
+
     def test_escapes_and_free_answer_and_handoff(self):
         html = pk.ask_card(self.ASK, "k", "secretary")
         self.assertIn("&lt;b&gt;x&lt;/b&gt;", html)
@@ -131,6 +141,25 @@ class MuxTest(unittest.TestCase):
         sends.clear()
         pk.open_tab("x", "now", "go", None, run, lambda s: None)
         self.assertNotIn("--cwd", calls[0])
+
+    def test_open_tab_without_group_and_makes_a_missing_one(self):
+        calls, groups = [], set()
+
+        def run(args, **kw):
+            calls.append(args[2:])
+            if args[2] == "group":
+                groups.add(args[4])
+                return subprocess.CompletedProcess(args, 0, stdout="", stderr="")
+            if args[2] == "new" and "--group" in args and args[args.index("--group") + 1] not in groups:
+                return subprocess.CompletedProcess(args, 1, stdout="", stderr='no group "work"')
+            out = {"new": "t9\tclaude\n", "list": "  t9  claude  working  x\n"}
+            return subprocess.CompletedProcess(args, 0, stdout=out.get(args[2], ""), stderr="")
+        self.assertEqual(pk.open_tab("x", None, "go", None, run, lambda s: None), "t9")
+        self.assertNotIn("--group", calls[0])
+        calls.clear()
+        self.assertEqual(pk.open_tab("x", "work", "go", None, run, lambda s: None), "t9")
+        self.assertEqual(calls[1], ["group", "new", "work", "--top"])
+        self.assertEqual(groups, {"work"})
 
     def test_activate_flashes_when_it_cannot(self):
         pk._flash.update(at=0, text="")

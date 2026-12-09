@@ -26,6 +26,22 @@ class NotifyTest(unittest.TestCase):
         p.start()
         self.addCleanup(p.stop)
 
+    def test_banner_and_push_from_stdin(self):
+        import json
+        got = {}
+        with mock.patch.object(notify, "banner", lambda t, m, persistent=False, url=None: got.update(t=t, m=m, u=url) or "x"), \
+                mock.patch.object(notify, "push", lambda text, urgent=False: got.update(p=text) or "id-1"), \
+                mock.patch("sys.stdin", io.StringIO(json.dumps({"title": "Bob $(x)", "message": "it's `y`", "url": "http://u"}))), \
+                contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(notify.main(["banner", "-"]), 0)
+        self.assertEqual((got["t"], got["m"], got["u"]), ("Bob $(x)", "it's `y`", "http://u"))
+        with mock.patch.object(notify, "push", lambda text, urgent=False: got.update(p=text) or "id-1"), \
+                mock.patch("sys.stdin", io.StringIO(json.dumps({"text": "a-1: \"q\""}))), \
+                contextlib.redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(notify.main(["push", "-"]), 0)
+        self.assertEqual(got["p"], 'a-1: "q"')
+        self.assertEqual(out.getvalue().strip(), "id-1")
+
     def test_banner_terminal_notifier_opens_the_panel(self):
         self.conf(banner="terminal-notifier", terminal_notifier="/x/terminal-notifier")
         run = mock.Mock()

@@ -62,6 +62,7 @@ a{color:inherit}
 .failed{margin-top:8px;padding:6px 10px;border-radius:8px;background:var(--redsoft);font-size:13px}
 .flash{background:var(--redsoft);border:1px solid var(--red);border-radius:8px;padding:6px 10px;margin:10px 0}
 form.sending button{opacity:.4;pointer-events:none}
+.enter{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
 .mermaid{background:var(--soft);border-radius:8px;padding:8px;margin:8px 0}
 """
 
@@ -277,7 +278,10 @@ def ask_card(a, key, bot, sent=None, handoff=True):
             f'<span class="meta">a new tab owns it; the text above goes along as instructions</span></div>'
             if handoff else "")
     return (f'<form class="ask{urgent}" method="post" action="/answer?k={E(key)}">'
-            f'<input type="hidden" name="ask_id" value="{E(a["id"])}">{head}'
+            f'<input type="hidden" name="ask_id" value="{E(a["id"])}">'
+            # Enter in the text box submits the form's first button: this one, "Answer" — never the recommended
+            # action (it stays in the page, off screen, so every browser counts it as the default button).
+            f'<button name="choice" value="free" tabindex="-1" aria-hidden="true" class="enter"></button>{head}'
             f'<div class="opts">{buttons}<input type="text" name="text" placeholder="or answer in your words">'
             f'<button name="choice" value="free">Answer</button></div>{hand}</form>')
 
@@ -307,9 +311,17 @@ def needs_you(cards):
 
 # ---- the page ------------------------------------------------------------------------------------------------
 
-MERMAID_JS = ('<script type="module">import m from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/'
-              'mermaid.esm.min.mjs";m.initialize({startOnLoad:false,theme:"neutral"});window.mm=m;'
-              'm.run({querySelector:"#live pre.mermaid"}).catch(()=>{});</script>')
+MERMAID_URL = "https://cdn.jsdelivr.net/npm/mermaid@11.17.2/dist/mermaid.min.js"
+MERMAID_SRI = "sha384-EOXBFmc3gx5mb+vn0vPvvGqACToJD24hhacX5Yx+8NUUQrHIle/Qi5Bg9o3zKwW2"
+MERMAID_JS = ('<script>function draw(){if(!document.querySelector("#live pre.mermaid:not([data-processed])"))return;'
+              'if(window.mermaid){mermaid.run({querySelector:"#live pre.mermaid:not([data-processed])"}).catch(()=>{});return}'
+              'if(window.mmLoading)return;window.mmLoading=1;const s=document.createElement("script");'
+              f's.src="{MERMAID_URL}";s.integrity="{MERMAID_SRI}";s.crossOrigin="anonymous";'
+              's.onload=()=>{mermaid.initialize({startOnLoad:false,theme:"neutral"});draw()};'
+              'document.head.appendChild(s)}draw();</script>')
+"""Diagrams (mermaid) for asks that carry one: the library is fetched only when the page shows a diagram, at a
+pinned version with its integrity hash, so a changed file on the CDN is refused, never run next to the panel key.
+To move to a newer mermaid: change both lines (sha384 of the exact file: `openssl dgst -sha384 -binary | base64`)."""
 
 
 NOTE_JS = ('<script>let noteN=null;function syncNote(){const t=document.querySelector("#live .top");'
@@ -342,8 +354,6 @@ def refresh_js(key):
             'const busy=()=>[...document.querySelectorAll("#live input[type=text]")]'
             '.some(i=>i.value||i===document.activeElement);'
             'let last=live().innerHTML;'
-            'const draw=()=>{if(window.mm)window.mm.run({querySelector:"#live pre.mermaid:not([data-processed])"})'
-            '.catch(()=>{})};'
             'function swap(html){const d=new DOMParser().parseFromString(html,"text/html");'
             'const n=d.getElementById("live");if(!n)return;document.title=d.title;'
             'if(n.innerHTML===last)return;'
@@ -383,11 +393,8 @@ def form(body):
 
 
 def mark_seen(seen_path):
-    os.makedirs(os.path.dirname(seen_path), exist_ok=True)
-    tmp = seen_path + ".tmp"
-    with open(tmp, "w") as f:
-        json.dump({"at": time.time()}, f)
-    os.replace(tmp, seen_path)
+    from common import save
+    save(seen_path, {"at": time.time()})
 
 
 def get_seen(path, seen_path):
@@ -474,10 +481,18 @@ def tab_status(tab, run):
 
 
 def open_tab(name, group, pointer, cwd=None, run=subprocess.run, sleep=time.sleep, tries=2, wait=20):
-    """Open a Claude tab (in `cwd` when given), send it the pointer line, and make sure it started working
+    """Open a Claude tab (in `group` when given — made at the top level if it doesn't exist yet, else next to
+    this bot's tab; in `cwd` when given), send it the pointer line, and make sure it started working
     (typing into the tab is more reliable than a startup message); returns the tab id."""
-    args = ["new", "claude", "--name", name, "--group", group] + (["--cwd", cwd] if cwd else [])
-    tab = _tab(args, run).strip().split("\t")[0]
+    args = ["new", "claude", "--name", name] + (["--group", group] if group else []) + (["--cwd", cwd] if cwd else [])
+    try:
+        out = _tab(args, run)
+    except RuntimeError as err:
+        if not group or "no group" not in str(err):
+            raise
+        _tab(["group", "new", group, "--top"], run)  # a group named in the settings that isn't there yet
+        out = _tab(args, run)
+    tab = out.strip().split("\t")[0]
     for _ in range(tries):
         sleep(8)  # let Claude come up before typing into it
         _tab(["send", tab, pointer], run)

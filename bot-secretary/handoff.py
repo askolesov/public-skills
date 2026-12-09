@@ -72,7 +72,7 @@ def handoff(ask_id, name, brief, group=None, run=subprocess.run, sleep=time.slee
         f.write(brief)
     if not conf().get("enabled") or not os.environ.get("CLAUDE_MUX_BIN"):
         raise RuntimeError(f"handoffs need claude-mux (and handoff.enabled); the brief is kept in {path}")
-    tab = open_tab(name, group or conf().get("group") or "now", pointer(path), run, sleep)
+    tab = open_tab(name, group or conf().get("group"), pointer(path), run, sleep)
     append_jsonl(HANDLED, {"at": now_iso(), "what": f"handed {ask_id} ({a.get('title', '')}) to tab {name} ({tab})",
                            "link": a.get("url") or ""})
     return {"tab": tab, "name": name, "brief": path}

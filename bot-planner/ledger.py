@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """What the user decided, and how each question went. JSON in, JSON out; the session calls it.
 
-  python3 ledger.py decide '<json>'          one decision: source, where, topics, who, ask, answer, said
-  python3 ledger.py answer '<json>'          one question: source, kind, question, options, recommended,
+  python3 ledger.py decide -                 one decision: source, where, topics, who, ask, answer, said
+  python3 ledger.py answer -                 one question: source, kind, question, options, recommended,
                                              chosen, free_text, followed_recommendation, dismissed, acted
   python3 ledger.py lookup <topic> [...]     decisions touching any of the topics, newest first
   python3 ledger.py prune                    keep the last 30 days of decisions
@@ -64,10 +64,10 @@ def misses(since=None):
 def main(argv):
     command, args = (argv[0], argv[1:]) if argv else ("", [])
     if command == "decide" and args:
-        decide(json.loads(args[0]))
+        decide(json.loads(sys.stdin.read() if args[0] == "-" else args[0]))
         result = {"ok": True}
     elif command == "answer" and args:
-        answer(json.loads(args[0]))
+        answer(json.loads(sys.stdin.read() if args[0] == "-" else args[0]))
         result = {"ok": True}
     elif command == "lookup" and args:
         result = lookup(args)

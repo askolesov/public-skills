@@ -19,6 +19,7 @@ def item(repo, n, title="t", updated="2026-12-06T11:00:00Z", user="alice"):
 class FakeGh:
     """Answers gh calls from a dict: search query fragment → items; 'view <url>' → pr json."""
 
+
     def __init__(self, requested=(), mine_user=(), own=(), views=None):
         self.requested, self.mine_user, self.own, self.views = list(requested), list(mine_user), list(own), views or {}
 
@@ -41,6 +42,14 @@ def view(ci=("SUCCESS",), reviews=()):
 
 
 class GithubTest(unittest.TestCase):
+    def test_ci_state_reads_commit_statuses(self):
+        run = {"__typename": "CheckRun", "conclusion": "SUCCESS"}
+        st = lambda state: {"__typename": "StatusContext", "conclusion": None, "state": state}
+        self.assertEqual(github.ci_state([run, st("SUCCESS")]), "passed")
+        self.assertEqual(github.ci_state([run, st("FAILURE")]), "failed")
+        self.assertEqual(github.ci_state([run, st("ERROR")]), "failed")
+        self.assertEqual(github.ci_state([run, st("PENDING")]), "pending")
+
     def poll(self, sub, fake):
         return github.poll(sub, run=fake, now=lambda: NOW, conf=self.conf)
 

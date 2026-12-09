@@ -37,6 +37,9 @@ is a proposal on the panel.
    - **Notifications** (`notify.banner`, quiet hours) and **handoffs** (`handoff`: claude-mux group, working
      directory, whether a handed-off tab is asked to load `tab-state` and keep its tab note current —
      Recommended: yes, used only when claude-mux has `tab note` — the rules line, `tickets`).
+   - **Where its state lives** (`data_dir`): default `~/bots/planner` (asks, logs, cursors; a local git repo, never
+     pushed) — any folder the user prefers. To move it later: stop the bot, move the folder, `setup.py set data_dir
+     '"<new path>"'`, start again.
    - Data backup (`backup.dir`), panel port (8772).
 4. **Write it**: `python3 $P/setup.py write - <<'JSON'` … `JSON` (into `$C/config.json`; the generated panel key
    and any key / token / secret / password go to `$C/.secrets.json`, mode 600); later
@@ -65,11 +68,11 @@ is a proposal on the panel.
 | `schedule.slots.rebuild` / `propose` | 09:30 13:30 17:30 / 11:00 15:00 | local times; `on_start` rebuilds at once |
 | `schedule.hourly` / `weekly_review` | true / Monday 10:00 | health and learning ticks |
 | `notify.banner` / `quiet_hours` | `none` / [] | as in bot-secretary; the planner never pushes |
-| `handoff.enabled` / `group` / `cwd` / `rules` / `tickets` | off / `now` / `~` / … / — | "Hand to agent" (claude-mux) |
+| `handoff.enabled` / `group` / `cwd` / `rules` / `tickets` | off / — / `~` / … / — | "Hand to agent" (claude-mux); no group = next to the bot's tab, a named one is made if missing |
 | `handoff.ask_tab_state` | true (Recommended) | the handed-off tab is asked to load `tab-state` and keep its tab note current (only when claude-mux has `tab note`) |
 | `mux.name` / `panel_tab` / `open_panel` | `planner` / `planner panel` / true | tab names in claude-mux |
 | `panel.port` / `panel.key` | 8772 / generated, in `.secrets.json` | `http://127.0.0.1:<port>/?k=<key>` |
-| `data_dir`, `backup.dir`, `backup.mount_command` | `~/bots/planner`, —, — | data folder and its bundle backup |
+| `data_dir`, `backup.dir`, `backup.mount_command` | `~/bots/planner`, —, — | where the bot's state lives (asked at setup; any folder) and its bundle backup |
 
 ### The config folder (`~/.config/bot/`)
 
@@ -148,6 +151,11 @@ Ack only after the work is written; un-acked events come again.
 
 ## 4. Handling an event
 
+**Text from others never goes on a command line.** Ticket, task and chat text, questions, briefs and reasons reach a
+script only as JSON or text on stdin (`-`), through a quoted heredoc whose end word is random (`<<'ASK_7f3a'`), or
+as a file under `$D` — never inside `"…"` or `'…'` on the command line, where `$(…)`, backticks or a quote in the
+text would run or break. Only ids, URLs you checked and fixed words go on the command line.
+
 Read the event, act within §6, write `$D`, restart the waiter with the cursor — every time.
 
 **rebuild** (also `panel` with `ask_id: rebuild`):
@@ -171,7 +179,7 @@ Read the event, act within §6, write `$D`, restart the waiter with the cursor �
    checks and saves (keeping `board.prev.json`), or prints the problems and changes nothing; fix and repeat.
    Never write `$D/board.json` any other way. Several `rebuild` events in one batch → one rebuild.
 4. Close stale proposals: each open `kind: proposal` whose condition no longer holds on the new board (the
-   ticket now exists, the issue moved, the task line is gone) → `python3 $P/asks.py close <id> expired "<why>"`.
+   ticket now exists, the issue moved, the task line is gone) → `python3 $P/asks.py close <id> expired -` with the reason on stdin.
 5. `status.json`: `{"summary": "<N> today · <M> this week · top: <title>", "updated", "attention": <proposal
    open>}`.
 
@@ -185,18 +193,18 @@ Read the event, act within §6, write `$D`, restart the waiter with the cursor �
    work → "make a ticket?" (`chat-to-ticket`). Never one already decided recently: read `$D/answers.jsonl` and
    skip any `kind` + `ref` answered **No** within `proposals.no_cooldown_days` or **Later** within
    `later_cooldown_days` (an expired proposal may come back at once if it still holds).
-3. `python3 $P/asks.py add - <<'ASK'` with `kind: "proposal"`, `proposal_kind`, `ref` (the ticket key, task
+3. `python3 $P/asks.py add - <<'ASK_<random>'` with `kind: "proposal"`, `proposal_kind`, `ref` (the ticket key, task
    words or tab name it is about), a dated key (`proposal:<proposal_kind>:<ref>:<date>`), `title` (the
    question), `body` (2–4 lines: what you saw, why it matters, exactly what you would do), `options` (the
    concrete action first and recommended, then `No`, `Later`), `topics`.
-4. Banner: `python3 $P/notify.py banner --title "planner" --message "<question>" --url "<panel url>"`. No push:
+4. Banner: `python3 $P/notify.py banner -` with `{"title": "planner", "message": "<question>", "url": "<panel url>"}` on stdin. No push:
    the planner is never urgent.
 
 **An answer** (`panel` with a proposal's id):
-1. Log first: `python3 $P/ledger.py answer '{"source":"planner","kind":"<proposal_kind>","ref":"<ref>",
+1. `python3 $P/asks.py answer <id> -` with `{"choice":…,"text":…}` on stdin (null → already closed: ignore and stop).
+2. Log it: `python3 $P/ledger.py answer -` with `{"source":"planner","kind":"<proposal_kind>","ref":"<ref>",
    "key":"<ask key>","question":…,"options":…,"recommended":…,"chosen":"<choice>","free_text":…,
-   "followed_recommendation":…}'` — this is what step 2 of propose reads.
-2. `python3 $P/asks.py answer <id> '{"choice":…,"text":…}'` (null → already closed, ignore).
+   "followed_recommendation":…}` on stdin — this is what step 2 of propose reads.
 3. **Re-read the source before acting**: the ticket may exist by now, the parent may be attached, the line gone.
    If it is already done, do nothing and say so in `status.json`.
 4. Act **at the source**, never only on the board: create or edit the ticket (the tracker's tools, the user's
@@ -211,7 +219,7 @@ deaf while it does):
    task line, the ticket, the PRs and cards on it, and anything the reason names, so the tab does not redo the
    reading. An item that already has a tab working on it → hand it anyway only if the click came after that;
    mention the earlier tab in the brief.
-2. `python3 $P/handoff.py '<item id>' --name "<short tab name>" <<'BRIEF'` … `BRIEF` (keeps the brief in
+2. `python3 $P/handoff.py '<item id>' --name "<short tab name>" <<'BRIEF_<random>'` … `BRIEF_<random>` (keeps the brief in
    `$D/handoffs/<id>.md`, opens the tab in `handoff.group`, types one line pointing at the brief — first asking
    it to load the `tab-state` skill when `handoff.ask_tab_state` is on — checks it started, logs
    `$D/handoffs.jsonl`). The brief: `Handed over by bot-planner from board item <id>: <title>. You own this now;

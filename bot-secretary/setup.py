@@ -77,7 +77,7 @@ def detect(run=subprocess.run):
 
 def hide(conf):
     if isinstance(conf, dict):
-        return {k: ("…" if k in common.SECRET_NAMES and v else hide(v)) for k, v in conf.items()}
+        return {k: ("…" if common.is_secret(k) and v and not isinstance(v, dict) else hide(v)) for k, v in conf.items()}
     return conf
 
 

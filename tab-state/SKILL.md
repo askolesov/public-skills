@@ -32,7 +32,7 @@ Most urgent wins when several apply: 🙋 > 🔴 > ⏳ > 👀 > ✅.
 - **When:** at the end of every reply — the same moment the status line is written — and whenever the state
   changes mid-turn (a long build starts: `⏳ build`; it fails and needs the user: `🙋 …`). Not on every tool call:
   only when the note would read differently.
-- **Text:** the emoji, then 2–6 words a glance can take in: `👀 Mike: review #812`, `⏳ CI on #3863`,
+- **Text:** the emoji, then 2–6 words a glance can take in: `👀 Alex: review #812`, `⏳ CI on #3863`,
   `🙋 approve key rotation?`, `🔴 deploy failed`, `✅ v2.0.49 on prod`. One line, under ~60 characters. No
   secrets, tokens, customer names or personal details — the sidebar is on screen.
 - **The name is the user's:** never rename the tab to show a state; the note is the only place for it.
