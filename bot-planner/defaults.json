@@ -1,0 +1,27 @@
+{
+ "_required": ["language", "sources", "planning", "trackers", "notify.banner", "handoff.enabled", "panel.key"],
+ "language": "auto",
+ "panel": {"port": 8772},
+ "data_dir": null,
+ "backup": {"dir": null, "mount_command": null},
+ "sources": {
+  "secretary": {"enabled": true, "data": "~/bots/secretary", "every": 300},
+  "tick": {},
+  "panel": {}
+ },
+ "planning": {"root": null, "tasks_file": null, "log_file": null, "log_days": 7, "notes_glob": null,
+              "notes_skip": ["done"], "stale_line_days": 14},
+ "trackers": {"read": [], "create_in": null, "query": null, "stuck_days": 7},
+ "github": {"enabled": true},
+ "proposals": {"kinds": ["no-ticket", "stuck", "old-line", "no-parent", "split", "chat-to-ticket"],
+               "no_cooldown_days": 14, "later_cooldown_days": 3},
+ "notify": {"banner": "none", "terminal_notifier": null, "push_command": [], "push_for": [],
+            "escalate_after_min": 0, "quiet_hours": []},
+ "handoff": {"enabled": false, "group": "now", "cwd": null, "ask_tab_state": true,
+             "rules": "Ask me in this tab before any merge, production change or message to a person.",
+             "tickets": null},
+ "mux": {"name": "planner", "panel_tab": "planner panel", "open_panel": true},
+ "schedule": {"hourly": true, "weekly_review": {"weekday": 0, "from": "10:00"},
+              "slots": {"rebuild": ["09:30", "13:30", "17:30"], "propose": ["11:00", "15:00"]},
+              "on_start": ["rebuild"]}
+}
