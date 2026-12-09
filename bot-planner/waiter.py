@@ -14,7 +14,7 @@ A source is a module with:
   ack(sub, cursor)     everything up to cursor is handled: drop it from sub["pending"]
 Raise common.NotConfigured from poll() when a setting is missing: it is reported at once.
 
-Local sources: every `~/.config/bot-<name>/sources/*.py` is loaded as `sources.<file stem>` (so one local source
+Local sources: every `~/.config/bot/<name>/sources/*.py` is loaded as `sources.<file stem>` (so one local source
 can import another with `from sources import x`). A local source with the NAME of a built-in replaces it (use a
 different file name). `sources.<NAME>.enabled: false` in the config switches any source off. A note
 `sources/<NAME>.md` next to it is how the session handles its events: the exit line lists the notes to read.

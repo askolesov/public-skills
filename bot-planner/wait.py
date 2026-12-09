@@ -2,7 +2,7 @@
 """bot-planner's waiter: wait on its sources at once, with no model in the loop.
 
 Built-in sources: panel (clicks, every 2 s), tick (rebuild / propose slots, hourly, weekly review) and secretary
-(new lines in bot-secretary's logs, if it runs here) — plus the local ones in ~/.config/bot-planner/sources/
+(new lines in bot-secretary's logs, if it runs here) — plus the local ones in ~/.config/bot/planner/sources/
 (waiter.py). Exits with one JSON line {"events": [...], "cursor": "...", "next": "...", "notes": [...]} as soon
 as any has something. On start it commits the data folder and bundles it to the backup folder. The planner never
 pushes on its own. Standard library only.

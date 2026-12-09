@@ -53,7 +53,7 @@ class ConfigTest(unittest.TestCase):
         self.assertEqual(common.NAME, common.BOT[4:])
 
     def test_tests_never_see_the_real_config(self):
-        self.assertNotEqual(common.CONF, os.path.expanduser(f"~/.config/{common.BOT}"))
+        self.assertNotEqual(common.CONF, os.path.expanduser(f"~/.config/bot/{common.NAME}"))
         self.assertNotEqual(common.DATA, os.path.expanduser(f"~/bots/{common.NAME}"))
 
     def test_merge_is_deep_and_copies(self):
@@ -68,10 +68,22 @@ class ConfigTest(unittest.TestCase):
             path = os.path.join(d, "config.json")
             with open(path, "w") as f:
                 json.dump({"panel": {"key": "k"}}, f)
-            c = common.config(path)
+            c = common.config(path, os.path.join(d, "none.json"))
             self.assertEqual(c["panel"]["key"], "k")
             self.assertEqual(c["panel"]["port"], common.defaults()["panel"]["port"])
             self.assertNotIn("_required", c)
+
+    def test_secrets_split_and_layered_on_top(self):
+        plain, secret = common.split_secrets({"panel": {"key": "k", "port": 1}, "a": {"token": "t"},
+                                              "topics": {"patterns": [{"key": "x"}]}})
+        self.assertEqual(plain, {"panel": {"port": 1}, "topics": {"patterns": [{"key": "x"}]}})
+        self.assertEqual(secret, {"panel": {"key": "k"}, "a": {"token": "t"}})
+        with tempfile.TemporaryDirectory() as d:
+            cp, sp = os.path.join(d, "config.json"), os.path.join(d, ".secrets.json")
+            common.save(cp, plain)
+            common.save(sp, secret)
+            c = common.config(cp, sp)
+        self.assertEqual((c["panel"]["key"], c["panel"]["port"], c["a"]["token"]), ("k", 1, "t"))
 
     def test_setting_by_dotted_path(self):
         conf = {"sources": {"slack": {"client_id": "x"}}}

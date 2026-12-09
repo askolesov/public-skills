@@ -2,7 +2,7 @@
 """bot-secretary's waiter: wait on every source at once, with no model in the loop.
 
 Built-in sources: panel (clicks, every 2 s), tick (timers), slack, github — plus the local ones in
-~/.config/bot-secretary/sources/ (waiter.py). Exits with one JSON line {"events": [...], "cursor": "...",
+~/.config/bot/secretary/sources/ (waiter.py). Exits with one JSON line {"events": [...], "cursor": "...",
 "next": "...", "notes": [...]} as soon as any has something, or a source needs a login, keeps failing or is not
 configured. On start it commits the data folder and bundles it to the backup folder. While it waits it also
 sends the one reminder push when asks have waited unseen (notify.escalate_after_min). Standard library only.

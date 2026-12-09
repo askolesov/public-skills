@@ -12,6 +12,8 @@ import common  # noqa: E402
 import handoff  # noqa: E402
 from tests.test_board import sample  # noqa: E402
 
+REAL_TAB_STATE_ON = handoff.tab_state_on  # setUp replaces it
+
 
 class Run:
     """A fake claude-mux: `tab new` answers a tab id, `tab list` shows it working after the pointer was sent."""
@@ -35,7 +37,8 @@ class HandoffTest(unittest.TestCase):
             p = mock.patch.object(handoff, name, os.path.join(d, path))
             p.start()
             self.addCleanup(p.stop)
-        for name, val in (("workdir", lambda: "/cs"), ("conf", lambda: {"enabled": True, "group": "now"})):
+        for name, val in (("workdir", lambda: "/cs"), ("conf", lambda: {"enabled": True, "group": "now"}),
+                          ("tab_state_on", lambda: True)):
             p = mock.patch.object(handoff, name, val)
             p.start()
             self.addCleanup(p.stop)
@@ -72,6 +75,11 @@ class HandoffTest(unittest.TestCase):
         with mock.patch.dict(os.environ, {"CLAUDE_MUX_BIN": ""}):
             with self.assertRaises(RuntimeError):
                 handoff.handoff("t1", "x", "brief", run=Run(), sleep=lambda s: None)
+
+    def test_tab_state_needs_tab_note_in_claude_mux(self):
+        with mock.patch.object(handoff, "conf", lambda: {"ask_tab_state": True}):
+            self.assertTrue(REAL_TAB_STATE_ON({"commands": ["note"]}))
+            self.assertFalse(REAL_TAB_STATE_ON({"commands": ["send"]}))
 
     def test_brief_path_is_safe(self):
         self.assertTrue(handoff.brief_path("pr:acme/x#1").endswith("pr_acme_x_1.md"))

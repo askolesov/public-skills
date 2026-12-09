@@ -9,8 +9,8 @@ description: |
 A **bot**: a Claude Code session that stays open for days. The skill is its code and rules; its data lives in a
 folder of its own; any session that loads the skill over that folder *is* the bot.
 
-Paths: `$S` = this skill's folder; config `~/.config/bot-secretary/` (`$C`: `config.json`, local `sources/`,
-`rules.md`); data `~/bots/secretary/` (`$D`, or the config's `data_dir`).
+Paths: `$S` = this skill's folder; config `~/.config/bot/secretary/` (`$C`:
+`config.json`, `.secrets.json`, `rules.md`, local `sources/`); data `~/bots/secretary/` (`$D`, or the config's `data_dir`).
 
 ## 0. Setup (first run, and "reconfigure the secretary")
 
@@ -42,12 +42,14 @@ this session are fine** (a dialog or plain questions); once running, every quest
      quiet hours.
    - **Handoffs** (`handoff`, only with claude-mux): "Hand to agent" on asks opens a new Claude tab with a brief
      — in which group, which working directory, whether its first line asks it to load the `tab-state` skill
-     and keep its tab note current, the rules line every brief ends with, how tickets are made (`tickets`, e.g.
+     and keep its tab note current (Recommended: yes; used only when claude-mux has `tab note`), the rules line every brief ends with, how tickets are made (`tickets`, e.g.
      "Jira project ABC").
+   - **Language** (`language`): `auto` (Recommended — follow the language of where each text goes, see §1) or
+     a fixed language code.
    - Topic keys (`topics`): your GitHub org for short `repo#12`, tracker project keys, extra patterns.
    - Data backup (`backup.dir`, optional `mount_command`), panel port (8771).
-4. **Write it**: `python3 $S/setup.py write - <<'JSON'` … `JSON` (deep-merged into `$C/config.json`, mode 600; a
-   panel key is generated). One setting later: `python3 $S/setup.py set reviews.level '"comment"'`, or edit the
+4. **Write it**: `python3 $S/setup.py write - <<'JSON'` … `JSON` (deep-merged into `$C/config.json`; the panel
+   key is generated and, like any key / token / secret / password in the JSON, goes to `$C/.secrets.json`). One setting later: `python3 $S/setup.py set reviews.level '"comment"'`, or edit the
    file — changes apply on the next waiter start. `setup.py check` must say `ok: true`.
 5. Show the settings back as a short table, then start (§2). If Slack is on: `python3 $S/wait.py login slack`.
 
@@ -55,7 +57,8 @@ this session are fine** (a dialog or plain questions); once running, every quest
 
 | Setting | Default | What |
 |---|---|---|
-| `sources.slack.enabled` / `client_id` / `token_file` / `redirect_port` / `lookback_hours` | off / — / `$C/slack-token.json` / 3118 / 24 | Slack DMs, mentions, thread replies; a Slack app you can authorise (user scopes in `sources/slack.py`, redirect `http://localhost:<port>/callback`) |
+| `language` | `auto` | `auto` (Recommended): follow the surrounding language; or a fixed code like `en` |
+| `sources.slack.enabled` / `client_id` / `token_file` / `redirect_port` / `lookback_hours` | off / — / `$C/.slack-token.json` / 3118 / 24 | Slack DMs, mentions, thread replies; a Slack app you can authorise (user scopes in `sources/slack.py`, redirect `http://localhost:<port>/callback`) |
 | `sources.github.enabled` / `repos` / `fresh_days` | off / all / 3 | review requests, your PRs' CI and reviews through `gh` |
 | `sources.<NAME>.enabled` | on | switch any source off, a local one included; other keys there are that source's own settings |
 | `topics.default_owner` / `issue_projects` / `issue_prefix` / `patterns` | — / [] / jira / [] | keys that make the same thing match across sources |
@@ -73,11 +76,32 @@ this session are fine** (a dialog or plain questions); once running, every quest
 | `notify.push_for` | `["urgent","dm"]` | which new asks also push at once |
 | `notify.escalate_after_min` | 15 | one push when asks wait this long and the panel was not opened; 0 = off |
 | `notify.quiet_hours` | [] | `["22:00","08:00"]`: no banners or pushes then, except urgent |
-| `handoff.enabled` / `group` / `cwd` / `ask_tab_state` / `rules` / `tickets` | off / `now` / — / true / … / — | "Hand to agent" (claude-mux) |
+| `handoff.enabled` / `group` / `cwd` / `rules` / `tickets` | off / `now` / — / … / — | "Hand to agent" (claude-mux) |
+| `handoff.ask_tab_state` | true (Recommended) | the handed-off tab is asked to load `tab-state` and keep its tab note current (only when claude-mux has `tab note`) |
 | `mux.name` / `panel_tab` / `open_panel` | `secretary` / `secretary panel` / true | tab names in claude-mux |
-| `panel.port` / `panel.key` | 8771 / generated | the panel, `http://127.0.0.1:<port>/?k=<key>` |
+| `panel.port` / `panel.key` | 8771 / generated, in `.secrets.json` | the panel, `http://127.0.0.1:<port>/?k=<key>` |
 | `schedule.hourly` / `weekly_review` | true / Monday 10:00 | timer events |
 | `data_dir`, `backup.dir`, `backup.mount_command` | `~/bots/secretary`, —, — | data folder and its bundle backup |
+
+### The config folder (`~/.config/bot/`)
+
+`~/.config/bot/<name>/` holds `config.json` (settings, no secrets), `.secrets.json` (mode 600: the panel key and
+anything named key / token / secret / password — setup puts them there, never in `config.json`), `rules.md` and
+`sources/`. `~/.config/bot/` may be a git repo of all your bot configs (one per machine); this `.gitignore` at
+its top keeps out what must not be committed and what the bots write there themselves:
+
+```gitignore
+.secrets.json
+.slack-token.json*
+mount.json
+*.tmp
+__pycache__/
+```
+
+(`mount.json` is when the backup mount was last tried; `.slack-token.json` and its `.lock` are the Slack login
+when `token_file` is left at its default; `*.tmp` are half-written saves; `__pycache__/` comes from local
+sources.) Never put a secret into `config.json`, `rules.md` or a source note: secrets go to `.secrets.json` or a
+file outside the repo.
 
 ## 1. Who and what
 
@@ -85,6 +109,12 @@ Serves one user. Watches what is addressed to them through its sources: Slack DM
 replies in their threads; GitHub review requests and their own PRs' CI and reviews; whatever local sources add.
 Produces: replies to factual questions, PR reviews (approvals within `reviews.level`), read-only investigations
 with a prepared fix, and **asks** on its panel for everything only the user can decide.
+
+**Language.** Whatever the bot writes takes the language of where it goes (`language: "auto"`, the default): a
+chat reply in the language of that thread or DM, a PR comment in the PR's language, a ticket comment in the
+ticket's language; asks, summaries and the panel in the language the user uses with the bot. If everything
+around is in Russian, write Russian. A fixed language code in `language` (e.g. `"en"`) overrides this for what
+the bot writes to the user, never for replies into someone else's thread.
 
 **Local rules.** At start, and before handling the first batch after a compact, read `$C/rules.md` if it exists:
 the user's own rules (people, routing, formatting, what never to do). Where they conflict with this file, they
@@ -201,7 +231,9 @@ cursor. Every time — a bot that forgets to restart its waiter is deaf.
    the options), **Your instructions** (the user's text verbatim, if any), **Context** (the ask's body and every
    fact and link you gathered, so the tab does not redo the reading), **Ticket** (ticked: `Find the existing
    ticket for this; create one (<handoff.tickets>) only if there is none, use its key in branch and PR titles,
-   and keep its status true as the work moves.`; unticked: `No ticket.`), **Rules** (`handoff.rules`).
+   and keep its status true as the work moves.`; unticked: `No ticket.`), **Language** (`Write everything —
+   commits, PR text, comments, messages — in the language of where it goes: the thread, PR or ticket it belongs
+   to.`, or the fixed `language`), **Rules** (`handoff.rules`).
 6. **Then:** `python3 $S/notify.py face --summary "<last thing done>"` (writes `$D/status.json`; the panel's tab
    note shows the open count by itself); restart the waiter with `--ack <cursor>`.
 

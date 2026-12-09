@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""First-run setup and later changes to the bot's settings (`~/.config/bot-<name>/config.json`, mode 600).
+"""First-run setup and later changes to the bot's settings: `~/.config/bot/<name>/config.json` (no secrets, safe
+to commit) and `.secrets.json` next to it (mode 600: the panel key and any key / token / secret / password).
 
   python3 setup.py check            {"ok": bool, "missing": [...], "config": path} — what setup still has to ask
   python3 setup.py detect           what this machine offers: CLIs (gh and its login, terminal-notifier,
@@ -7,7 +8,8 @@
                                     an existing config and data folder. MCP servers / connectors are not visible
                                     from here: the session reads them from its own tool list.
   python3 setup.py show             the settings in force (defaults + config), the panel key hidden
-  python3 setup.py write - <<'J'    deep-merge JSON from stdin into the config; makes a panel key if none
+  python3 setup.py write - <<'J'    deep-merge JSON from stdin into the config; secrets in it go to .secrets.json;
+                                    makes a panel key if none
   python3 setup.py set <dotted.key> <json value>     one setting, e.g. set reviews.level '"comment"'
 
 The defaults, and which settings setup must have asked (`_required`), are in the skill's defaults.json.
@@ -39,7 +41,7 @@ def _has(conf, dotted):
 
 
 def check(raw=None):
-    raw = common.raw_config() if raw is None else raw
+    raw = common.merge(common.raw_config(), common.secrets()) if raw is None else raw
     missing = [k for k in required() if not _has(raw, k)]
     return {"ok": bool(raw) and not missing, "missing": missing if raw else ["(no config yet)"] + missing,
             "config": common.CONFIG}
@@ -66,6 +68,8 @@ def detect(run=subprocess.run):
     files = sorted(os.listdir(d)) if os.path.isdir(d) else []
     out["local_sources"] = [f for f in files if f.endswith(".py") and not f.startswith("_")]
     out["local_notes"] = [f for f in files if f.endswith(".md")]
+    out["secrets"] = common.SECRETS if os.path.exists(common.SECRETS) else None
+    out["config_is_git"] = os.path.isdir(os.path.join(os.path.dirname(common.CONF), ".git"))
     out["rules"] = os.path.join(common.CONF, "rules.md") if os.path.exists(os.path.join(common.CONF, "rules.md")) \
         else None
     return out
@@ -73,20 +77,23 @@ def detect(run=subprocess.run):
 
 def hide(conf):
     if isinstance(conf, dict):
-        return {k: ("…" if k == "key" and v else hide(v)) for k, v in conf.items()}
+        return {k: ("…" if k in common.SECRET_NAMES and v else hide(v)) for k, v in conf.items()}
     return conf
 
 
 def write(patch):
-    raw = common.merge(common.raw_config(), patch)
-    if not (raw.get("panel") or {}).get("key"):
-        raw.setdefault("panel", {})["key"] = secrets.token_urlsafe(18)
+    plain, secret = common.split_secrets(patch)
+    raw = common.merge(common.raw_config(), plain)
+    sec = common.merge(common.secrets(), secret)
+    if not (sec.get("panel") or {}).get("key"):
+        sec.setdefault("panel", {})["key"] = secrets.token_urlsafe(18)
     if not (raw.get("panel") or {}).get("port"):
-        raw["panel"]["port"] = common.defaults().get("panel", {}).get("port")
+        raw.setdefault("panel", {})["port"] = common.defaults().get("panel", {}).get("port")
     os.makedirs(common.CONF, mode=0o700, exist_ok=True)
     common.save(common.CONFIG, raw)
-    os.chmod(common.CONFIG, 0o600)
-    return check(raw)
+    common.save(common.SECRETS, sec)
+    os.chmod(common.SECRETS, 0o600)
+    return check(common.merge(raw, sec))
 
 
 def set_one(dotted, value):

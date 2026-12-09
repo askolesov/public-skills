@@ -1,5 +1,6 @@
 {
- "_required": ["sources", "reviews.level", "notify.banner", "handoff.enabled", "panel.key"],
+ "_required": ["language", "sources", "reviews.level", "notify.banner", "handoff.enabled", "panel.key"],
+ "language": "auto",
  "panel": {"port": 8771},
  "data_dir": null,
  "backup": {"dir": null, "mount_command": null},

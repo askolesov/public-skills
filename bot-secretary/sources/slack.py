@@ -4,7 +4,7 @@ A user token through Slack's OAuth with PKCE (no client secret): `wait.py login 
 `sources.slack`:
   client_id       the Slack app's client id (an app you can authorise with these user scopes and the redirect
                   http://localhost:<redirect_port>/callback; the app your Slack MCP server uses often fits)
-  token_file      where the token is kept (default ~/.config/bot-<name>/slack-token.json, mode 600)
+  token_file      where the token is kept (default ~/.config/bot/<name>/.slack-token.json, mode 600; keep it out of git)
   redirect_port   3118
   lookback_hours  how far back the very first poll looks (24)
 """
@@ -56,7 +56,7 @@ def client_id():
 
 def token_path():
     return os.path.expanduser(common.source_config("slack").get("token_file")
-                              or os.path.join(common.CONF, "slack-token.json"))
+                              or os.path.join(common.CONF, ".slack-token.json"))
 
 
 def port():

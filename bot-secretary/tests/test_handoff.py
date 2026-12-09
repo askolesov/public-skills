@@ -13,6 +13,8 @@ import common  # noqa: E402
 import handoff  # noqa: E402
 
 
+REAL_TAB_STATE_ON = handoff.tab_state_on  # setUp replaces it
+
 class HandoffTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -22,7 +24,7 @@ class HandoffTest(unittest.TestCase):
             p = mock.patch.object(obj, name, os.path.join(self.tmp.name, path))
             p.start()
             self.addCleanup(p.stop)
-        for obj, name, val in ((handoff, "workdir", lambda: None),
+        for obj, name, val in ((handoff, "workdir", lambda: None), (handoff, "tab_state_on", lambda: True),
                                (handoff, "conf", lambda: {"enabled": True, "group": "now", "ask_tab_state": True})):
             p = mock.patch.object(obj, name, val)
             p.start()
@@ -87,6 +89,14 @@ class HandoffTest(unittest.TestCase):
     def test_unknown_ask_refused(self):
         with self.assertRaises(ValueError):
             handoff.handoff("a-99", "x", "do it", run=self.fake()[0])
+
+    def test_tab_state_needs_tab_note_in_claude_mux(self):
+        with mock.patch.object(handoff, "conf", lambda: {"ask_tab_state": True}):
+            self.assertTrue(REAL_TAB_STATE_ON({"commands": ["new", "note", "send"]}))
+            self.assertFalse(REAL_TAB_STATE_ON({"commands": ["new", "send"]}))
+            self.assertFalse(REAL_TAB_STATE_ON({}))
+        with mock.patch.object(handoff, "conf", lambda: {"ask_tab_state": False}):
+            self.assertFalse(REAL_TAB_STATE_ON({"commands": ["note"]}))
 
     def test_pointer_without_tab_state(self):
         self.assertEqual(handoff.pointer("/b.md", tab_state=False), "Read your brief in /b.md and do what it says.")

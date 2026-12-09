@@ -1,9 +1,10 @@
 """Helpers every part of the bot shares: who it is, where its config and data live, state files, JSONL logs.
 
 The bot's name comes from its skill folder (`bot-secretary` → `secretary`), so this file is the same in every
-bot skill. Config: `~/.config/bot-<name>/config.json` (mode 600) over the skill's `defaults.json`; data:
-`~/bots/<name>/` unless the config's `data_dir` says otherwise. Tests point both elsewhere with
-`BOT_<NAME>_CONF` and `BOT_<NAME>_STATE`.
+bot skill. Settings: `~/.config/bot/<name>/config.json` over the skill's `defaults.json`, with secrets (the panel
+key, anything named key / token / secret / password) kept apart in `.secrets.json` (mode 600) in the same folder,
+so `~/.config/bot/` can be a git repo of the user's bot configs. Data: `~/bots/<name>/` unless the config's
+`data_dir` says otherwise. Tests point both elsewhere with `BOT_<NAME>_CONF` and `BOT_<NAME>_STATE`.
 """
 import copy
 import datetime as dt
@@ -17,8 +18,10 @@ NAME = BOT[4:] if BOT.startswith("bot-") else BOT  # secretary
 _ENV = NAME.upper().replace("-", "_")
 CONF_ENV = f"BOT_{_ENV}_CONF"
 STATE_ENV = f"BOT_{_ENV}_STATE"
-CONF = os.path.expanduser(os.environ.get(CONF_ENV, f"~/.config/{BOT}"))  # config, secrets, local extensions
-CONFIG = os.path.join(CONF, "config.json")
+CONF = os.path.expanduser(os.environ.get(CONF_ENV, f"~/.config/bot/{NAME}"))  # config, rules, local sources
+CONFIG = os.path.join(CONF, "config.json")  # settings, safe to commit
+SECRETS = os.path.join(CONF, ".secrets.json")  # the panel key and other secrets, mode 600, never committed
+SECRET_NAMES = ("key", "token", "secret", "password", "client_secret")
 DEFAULTS = os.path.join(SKILL, "defaults.json")
 
 
@@ -47,13 +50,35 @@ def defaults():
 
 
 def raw_config(path=None):
-    """Only what the user set; {} when there is no config yet."""
+    """Only what the user set in config.json; {} when there is no config yet."""
     return load(path or CONFIG, {})
 
 
-def config(path=None):
-    """The settings in force: the skill's defaults with the user's config on top."""
-    return merge(defaults(), raw_config(path))
+def secrets(path=None):
+    """Only what is in .secrets.json; {} when there is none."""
+    return load(path or SECRETS, {})
+
+
+def split_secrets(conf):
+    """(settings, secrets): every value whose key is in SECRET_NAMES moves to the second, at the same path."""
+    plain, secret = {}, {}
+    for k, v in (conf or {}).items():
+        if isinstance(v, dict):
+            p, s = split_secrets(v)
+            if p or not s:
+                plain[k] = p
+            if s:
+                secret[k] = s
+        elif k in SECRET_NAMES:
+            secret[k] = v
+        else:
+            plain[k] = v
+    return plain, secret
+
+
+def config(path=None, secrets_path=None):
+    """The settings in force: the skill's defaults, the user's config.json, then .secrets.json on top."""
+    return merge(merge(defaults(), raw_config(path)), secrets(secrets_path))
 
 
 def setting(dotted, default=None, conf=None):

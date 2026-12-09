@@ -15,7 +15,8 @@ With `reviews.request_changes_on_critical` on (and level `approve-small` or `app
 is answered with **request changes** by the bot itself; off, it is an ask. Requests to a whole team (not to the
 user) follow `reviews.team_requests`: `digest` (a line, unreviewed), `review` (like the user's own), `ignore`.
 
-Do the reading in a subagent that returns only the facts and a recommendation.
+Do the reading in a subagent that returns only the facts and a recommendation. Every comment, note or body the
+bot posts on a PR is written in the PR's language (the title, description and discussion), per `language`.
 
 ## Read
 

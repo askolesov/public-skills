@@ -4,11 +4,12 @@
   python3 handoff.py <item_id> --name "<tab name>" [--group <group>] <<'BRIEF' … BRIEF
 
 The brief comes on stdin and is kept in handoffs/<item_id>.md. Opens the tab (config handoff.group, in
-handoff.cwd when set) and types one line into it pointing at the brief — asking it first to load the
-`tab-state` skill when handoff.ask_tab_state is on — re-sending once if the tab has not started working; then
-logs `handed <item> to tab <name> (<id>)` in handoffs.jsonl. Prints {"tab": id, "name": name, "brief": path}.
-The planner never implements: it only writes the brief and opens the tab (same mechanics as bot-secretary's
-handoff.py). Without claude-mux (or with handoff.enabled off) it refuses; the brief is still kept.
+handoff.cwd when set) and types one line into it pointing at the brief — asking it first to load the `tab-state`
+skill when handoff.ask_tab_state is on (recommended) and claude-mux has `tab note` — re-sending once if the tab
+has not started working; then logs `handed <item> to tab <name> (<id>)` in handoffs.jsonl. Prints {"tab": id,
+"name": name, "brief": path}. The planner never implements: it only writes the brief and opens the tab (same
+mechanics as bot-secretary's handoff.py). Without claude-mux (or with handoff.enabled off) it refuses; the brief
+is still kept.
 """
 import json
 import os
@@ -39,8 +40,17 @@ def workdir():
     return os.path.expanduser(conf().get("cwd") or "~")
 
 
+def tab_state_on(caps=None):
+    """Ask the new tab to load tab-state? handoff.ask_tab_state (recommended, on by default) and a claude-mux
+    that has `tab note`."""
+    if not conf().get("ask_tab_state", True):
+        return False
+    import mux
+    return "note" in ((mux.caps() if caps is None else caps) or {}).get("commands", [])
+
+
 def pointer(path, tab_state=None):
-    tab_state = conf().get("ask_tab_state", True) if tab_state is None else tab_state
+    tab_state = tab_state_on() if tab_state is None else tab_state
     first = "Load the tab-state skill and keep this tab's note current; then read" if tab_state else "Read"
     return f"{first} your brief in {path} and do what it says."
 

@@ -9,8 +9,8 @@ description: |
 A **bot**: a Claude Code session that stays open for days. The skill is its code and rules; its data lives in a
 folder of its own; any session that loads the skill over that folder *is* the bot.
 
-Paths: `$P` = this skill's folder; config `~/.config/bot-planner/` (`$C`: `config.json`, local `sources/`,
-`rules.md`); data `~/bots/planner/` (`$D`, or the config's `data_dir`).
+Paths: `$P` = this skill's folder; config `~/.config/bot/planner/` (`$C`:
+`config.json`, `.secrets.json`, `rules.md`, local `sources/`); data `~/bots/planner/` (`$D`, or the config's `data_dir`).
 
 ## 0. Setup (first run, and "reconfigure the planner")
 
@@ -32,10 +32,14 @@ is a proposal on the panel.
      work" (`trackers.query`), how long "stuck" is (`trackers.stuck_days`, 7).
    - **Proposals**: which kinds (`proposals.kinds`), how long a "No" / "Later" holds (14 / 3 days).
    - **Schedule** (`schedule.slots`): rebuild times (09:30, 13:30, 17:30) and proposal times (11:00, 15:00).
+   - **Language** (`language`): `auto` (Recommended — follow the language of where each text goes, see §1) or
+     a fixed language code.
    - **Notifications** (`notify.banner`, quiet hours) and **handoffs** (`handoff`: claude-mux group, working
-     directory, whether a handed-off tab is asked to load `tab-state`, the rules line, `tickets`).
+     directory, whether a handed-off tab is asked to load `tab-state` and keep its tab note current —
+     Recommended: yes, used only when claude-mux has `tab note` — the rules line, `tickets`).
    - Data backup (`backup.dir`), panel port (8772).
-4. **Write it**: `python3 $P/setup.py write - <<'JSON'` … `JSON` (mode 600, a panel key generated); later
+4. **Write it**: `python3 $P/setup.py write - <<'JSON'` … `JSON` (into `$C/config.json`; the generated panel key
+   and any key / token / secret / password go to `$C/.secrets.json`, mode 600); later
    `python3 $P/setup.py set <dotted.key> '<json>'` or edit the file. `setup.py check` must say `ok: true`.
 5. Show the settings back as a short table, then start (§2).
 
@@ -43,6 +47,7 @@ is a proposal on the panel.
 
 | Setting | Default | What |
 |---|---|---|
+| `language` | `auto` | `auto` (Recommended): follow the surrounding language; or a fixed code like `en` |
 | `planning.root` | — | folder the planning paths are relative to |
 | `planning.tasks_file` | — | Markdown task list: `## Section` + `- ` lines |
 | `planning.log_file` / `log_days` | — / 7 | Markdown work log: `## YYYY-MM-DD` + `- ` lines |
@@ -60,10 +65,31 @@ is a proposal on the panel.
 | `schedule.slots.rebuild` / `propose` | 09:30 13:30 17:30 / 11:00 15:00 | local times; `on_start` rebuilds at once |
 | `schedule.hourly` / `weekly_review` | true / Monday 10:00 | health and learning ticks |
 | `notify.banner` / `quiet_hours` | `none` / [] | as in bot-secretary; the planner never pushes |
-| `handoff.enabled` / `group` / `cwd` / `ask_tab_state` / `rules` / `tickets` | off / `now` / `~` / true / … / — | "Hand to agent" (claude-mux) |
+| `handoff.enabled` / `group` / `cwd` / `rules` / `tickets` | off / `now` / `~` / … / — | "Hand to agent" (claude-mux) |
+| `handoff.ask_tab_state` | true (Recommended) | the handed-off tab is asked to load `tab-state` and keep its tab note current (only when claude-mux has `tab note`) |
 | `mux.name` / `panel_tab` / `open_panel` | `planner` / `planner panel` / true | tab names in claude-mux |
-| `panel.port` / `panel.key` | 8772 / generated | `http://127.0.0.1:<port>/?k=<key>` |
+| `panel.port` / `panel.key` | 8772 / generated, in `.secrets.json` | `http://127.0.0.1:<port>/?k=<key>` |
 | `data_dir`, `backup.dir`, `backup.mount_command` | `~/bots/planner`, —, — | data folder and its bundle backup |
+
+### The config folder (`~/.config/bot/`)
+
+`~/.config/bot/<name>/` holds `config.json` (settings, no secrets), `.secrets.json` (mode 600: the panel key and
+anything named key / token / secret / password — setup puts them there, never in `config.json`), `rules.md` and
+`sources/`. `~/.config/bot/` may be a git repo of all your bot configs (one per machine); this `.gitignore` at
+its top keeps out what must not be committed and what the bots write there themselves:
+
+```gitignore
+.secrets.json
+.slack-token.json*
+mount.json
+*.tmp
+__pycache__/
+```
+
+(`mount.json` is when the backup mount was last tried; `.slack-token.json` and its `.lock` are the Slack login
+when `token_file` is left at its default; `*.tmp` are half-written saves; `__pycache__/` comes from local
+sources.) Never put a secret into `config.json`, `rules.md` or a source note: secrets go to `.secrets.json` or a
+file outside the repo.
 
 ## 1. Who and what
 
@@ -72,6 +98,12 @@ Serves one user — for when "I don't really understand what I'm working on". Re
 planning files, the user's open PRs, the claude-mux tabs, what bot-secretary did, and whatever local sources
 and notes add. Produces `$D/board.json` (the picture, shown on the panel) and **proposals**, one at a time. It
 is stateless except for `$D/goals.md`: delete the rest and a rebuild makes roughly the same board.
+
+**Language.** Whatever the bot writes takes the language of where it goes (`language: "auto"`, the default): a
+chat reply in the language of that thread or DM, a PR comment in the PR's language, a ticket comment in the
+ticket's language; asks, summaries and the panel in the language the user uses with the bot. If everything
+around is in Russian, write Russian. A fixed language code in `language` (e.g. `"en"`) overrides this for what
+the bot writes to the user, never for replies into someone else's thread.
 
 **Local rules.** At start, and before the first batch after a compact, read `$C/rules.md` if it exists (the
 user's own rules: conventions for tickets and the task list, people, what never to do) and every
@@ -187,7 +219,9 @@ deaf while it does):
    **Your instructions** (the user's text verbatim, if any), **Context** (reason, due, who waits, every link
    and fact gathered), **Ticket** (ticked: `Find the existing ticket for this; create one (<handoff.tickets>)
    only if there is none (under the item's parent when it has one), and use its key in branch and PR titles.`;
-   unticked: `No ticket.`), **Rules** (`handoff.rules`).
+   unticked: `No ticket.`), **Language** (`Write everything — commits, PR text, comments, messages — in the
+   language of where it goes: the thread, PR or ticket it belongs to.`, or the fixed `language`), **Rules**
+   (`handoff.rules`).
 3. Patch the item: `status: doing`, a `tab` link (`ref` = tab name), `next: "the <name> tab owns it"`; save via
    `board.py save`. Log `ledger.py answer` with `kind: "handoff"`, `ref: <id>`, `chosen: "agent"`, the text.
 4. Error from handoff.py (no claude-mux, tab never started) → it logs an `error` row (the card unlocks and shows

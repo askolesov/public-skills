@@ -1,5 +1,6 @@
 {
- "_required": ["sources", "planning", "trackers", "notify.banner", "handoff.enabled", "panel.key"],
+ "_required": ["language", "sources", "planning", "trackers", "notify.banner", "handoff.enabled", "panel.key"],
+ "language": "auto",
  "panel": {"port": 8772},
  "data_dir": null,
  "backup": {"dir": null, "mount_command": null},

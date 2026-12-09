@@ -18,7 +18,8 @@ class SetupTest(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         conf = os.path.join(self.tmp.name, "conf")
-        for name, val in (("CONF", conf), ("CONFIG", os.path.join(conf, "config.json"))):
+        for name, val in (("CONF", conf), ("CONFIG", os.path.join(conf, "config.json")),
+                          ("SECRETS", os.path.join(conf, ".secrets.json"))):
             p = mock.patch.object(common, name, val)
             p.start()
             self.addCleanup(p.stop)
@@ -45,20 +46,31 @@ class SetupTest(unittest.TestCase):
         r = setup.write(patch)
         self.assertTrue(r["ok"], r)
         raw = common.raw_config()
-        self.assertGreater(len(raw["panel"]["key"]), 16)
+        self.assertNotIn("key", raw["panel"])  # config.json stays free of secrets
+        self.assertGreater(len(common.secrets()["panel"]["key"]), 16)
+        self.assertEqual(common.config()["panel"]["key"], common.secrets()["panel"]["key"])
         self.assertEqual(raw["panel"]["port"], common.defaults()["panel"]["port"])
-        self.assertEqual(stat.S_IMODE(os.stat(common.CONFIG).st_mode), 0o600)
+        self.assertEqual(stat.S_IMODE(os.stat(common.SECRETS).st_mode), 0o600)
 
     def test_write_merges_and_keeps_key(self):
         setup.write({"sources": {"github": {"enabled": True}}})
-        key = common.raw_config()["panel"]["key"]
+        key = common.secrets()["panel"]["key"]
         setup.set_one("sources.github.repos", ["acme/*"])
         raw = common.raw_config()
-        self.assertEqual(raw["panel"]["key"], key)
+        self.assertEqual(common.secrets()["panel"]["key"], key)
         self.assertEqual(raw["sources"]["github"], {"enabled": True, "repos": ["acme/*"]})
 
+    def test_secrets_in_a_patch_go_to_the_secrets_file(self):
+        setup.write({"sources": {"x": {"token": "t0k", "url": "https://x"}}, "panel": {"key": "given"}})
+        self.assertEqual(common.raw_config()["sources"]["x"], {"url": "https://x"})
+        self.assertEqual(common.secrets(), {"sources": {"x": {"token": "t0k"}}, "panel": {"key": "given"}})
+        self.assertEqual(common.source_config("x")["token"], "t0k")
+        with open(common.CONFIG) as f:
+            self.assertNotIn("t0k", f.read())
+
     def test_show_hides_the_key(self):
-        self.assertEqual(setup.hide({"panel": {"key": "s3cret", "port": 1}}), {"panel": {"key": "…", "port": 1}})
+        self.assertEqual(setup.hide({"panel": {"key": "s3cret", "port": 1}, "x": {"token": "t"}}),
+                         {"panel": {"key": "…", "port": 1}, "x": {"token": "…"}})
 
     def test_detect_lists_local_sources(self):
         os.makedirs(os.path.join(common.CONF, "sources"))
