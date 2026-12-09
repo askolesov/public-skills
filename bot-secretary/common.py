@@ -22,6 +22,14 @@ CONF = os.path.expanduser(os.environ.get(CONF_ENV, f"~/.config/bot/{NAME}"))  # 
 CONFIG = os.path.join(CONF, "config.json")  # settings, safe to commit
 SECRETS = os.path.join(CONF, ".secrets.json")  # the panel key and other secrets, mode 600, never committed
 SECRET_NAMES = ("key", "token", "secret", "password", "client_secret")
+SECRET_PARTS = ("key", "token", "secret", "password", "passwd", "credential")  # api_token, apiKey, webhook_secret
+NOT_SECRET = ("token_file", "key_file", "secret_file", "keys")
+
+
+def is_secret(name):
+    """A setting whose name says it holds a secret: any name containing key/token/secret/password, except paths."""
+    n = str(name).lower()
+    return n not in NOT_SECRET and any(part in n for part in SECRET_PARTS)
 DEFAULTS = os.path.join(SKILL, "defaults.json")
 
 
@@ -60,7 +68,7 @@ def secrets(path=None):
 
 
 def split_secrets(conf):
-    """(settings, secrets): every value whose key is in SECRET_NAMES moves to the second, at the same path."""
+    """(settings, secrets): every value whose name says it is a secret (is_secret) moves to the second, at the same path."""
     plain, secret = {}, {}
     for k, v in (conf or {}).items():
         if isinstance(v, dict):
@@ -69,7 +77,7 @@ def split_secrets(conf):
                 plain[k] = p
             if s:
                 secret[k] = s
-        elif k in SECRET_NAMES:
+        elif is_secret(k):
             secret[k] = v
         else:
             plain[k] = v
