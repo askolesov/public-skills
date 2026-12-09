@@ -393,11 +393,8 @@ def form(body):
 
 
 def mark_seen(seen_path):
-    os.makedirs(os.path.dirname(seen_path), exist_ok=True)
-    tmp = seen_path + ".tmp"
-    with open(tmp, "w") as f:
-        json.dump({"at": time.time()}, f)
-    os.replace(tmp, seen_path)
+    from common import save
+    save(seen_path, {"at": time.time()})
 
 
 def get_seen(path, seen_path):
@@ -484,10 +481,18 @@ def tab_status(tab, run):
 
 
 def open_tab(name, group, pointer, cwd=None, run=subprocess.run, sleep=time.sleep, tries=2, wait=20):
-    """Open a Claude tab (in `cwd` when given), send it the pointer line, and make sure it started working
+    """Open a Claude tab (in `group` when given — made at the top level if it doesn't exist yet, else next to
+    this bot's tab; in `cwd` when given), send it the pointer line, and make sure it started working
     (typing into the tab is more reliable than a startup message); returns the tab id."""
-    args = ["new", "claude", "--name", name, "--group", group] + (["--cwd", cwd] if cwd else [])
-    tab = _tab(args, run).strip().split("\t")[0]
+    args = ["new", "claude", "--name", name] + (["--group", group] if group else []) + (["--cwd", cwd] if cwd else [])
+    try:
+        out = _tab(args, run)
+    except RuntimeError as err:
+        if not group or "no group" not in str(err):
+            raise
+        _tab(["group", "new", group, "--top"], run)  # a group named in the settings that isn't there yet
+        out = _tab(args, run)
+    tab = out.strip().split("\t")[0]
     for _ in range(tries):
         sleep(8)  # let Claude come up before typing into it
         _tab(["send", tab, pointer], run)

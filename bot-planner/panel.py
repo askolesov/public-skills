@@ -76,9 +76,18 @@ def pending(b=None):
             if logged.get(aid[5:], "") < at and pk.age(at) < ITEM_WAIT:
                 out[aid] = r
         elif aid == "rebuild":
-            if built[:19] < at[:19] and pk.age(at) < REBUILD_WAIT:
+            if _before(built, at) and pk.age(at) < REBUILD_WAIT:
                 out[aid] = r
     return out
+
+
+def _before(a, b):
+    """a < b as moments (ISO times in any zone, "Z" too); an unreadable `a` counts as before."""
+    from datetime import datetime
+    try:
+        return datetime.fromisoformat(a.replace("Z", "+00:00")) < datetime.fromisoformat(b.replace("Z", "+00:00"))
+    except (ValueError, TypeError):
+        return True
 
 
 def failed_handoffs():

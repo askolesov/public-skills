@@ -67,16 +67,16 @@ class BoardTest(unittest.TestCase):
     def test_save_refuses_invalid_and_keeps_prev(self):
         with tempfile.TemporaryDirectory() as d:
             p = os.path.join(d, "board.json")
-            board.save(p, sample())
-            second = sample()
-            second["built"] = "2026-12-06T18:00:00+04:00"
+            board.save(p, dict(sample(), notes="first"))
+            second = dict(sample(), notes="second")
             board.save(p, second)
-            self.assertEqual(json.load(open(os.path.join(d, "board.prev.json")))["built"], "2026-12-06T17:00:00+04:00")
+            self.assertEqual(json.load(open(os.path.join(d, "board.prev.json")))["notes"], "first")
             bad = copy.deepcopy(second)
             bad["items"][0]["band"] = "soon"
             with self.assertRaises(ValueError):
                 board.save(p, bad)
-            self.assertEqual(board.load(p)["built"], "2026-12-06T18:00:00+04:00")
+            self.assertEqual(board.load(p)["notes"], "second")
+            self.assertNotEqual(board.load(p)["built"], "2026-12-06T17:00:00+04:00")  # stamped at save
 
     def test_now_view_order_and_breadcrumb(self):
         view = board.now_view(sample())
@@ -117,12 +117,10 @@ class BoardTest(unittest.TestCase):
     def test_load_falls_back_to_prev(self):
         with tempfile.TemporaryDirectory() as d:
             p = os.path.join(d, "board.json")
-            board.save(p, sample())
-            second = sample()
-            second["built"] = "2026-12-06T18:00:00+04:00"
-            board.save(p, second)
+            board.save(p, dict(sample(), notes="first"))
+            board.save(p, dict(sample(), notes="second"))
             open(p, "w").write('{"built": 1, "goals": [], "items": null}')
-            self.assertEqual(board.load(p)["built"], "2026-12-06T17:00:00+04:00")
+            self.assertEqual(board.load(p)["notes"], "first")
 
     def test_save_cli_refuses_invalid(self):
         with tempfile.TemporaryDirectory() as d:

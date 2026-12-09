@@ -142,6 +142,25 @@ class MuxTest(unittest.TestCase):
         pk.open_tab("x", "now", "go", None, run, lambda s: None)
         self.assertNotIn("--cwd", calls[0])
 
+    def test_open_tab_without_group_and_makes_a_missing_one(self):
+        calls, groups = [], set()
+
+        def run(args, **kw):
+            calls.append(args[2:])
+            if args[2] == "group":
+                groups.add(args[4])
+                return subprocess.CompletedProcess(args, 0, stdout="", stderr="")
+            if args[2] == "new" and "--group" in args and args[args.index("--group") + 1] not in groups:
+                return subprocess.CompletedProcess(args, 1, stdout="", stderr='no group "work"')
+            out = {"new": "t9\tclaude\n", "list": "  t9  claude  working  x\n"}
+            return subprocess.CompletedProcess(args, 0, stdout=out.get(args[2], ""), stderr="")
+        self.assertEqual(pk.open_tab("x", None, "go", None, run, lambda s: None), "t9")
+        self.assertNotIn("--group", calls[0])
+        calls.clear()
+        self.assertEqual(pk.open_tab("x", "work", "go", None, run, lambda s: None), "t9")
+        self.assertEqual(calls[1], ["group", "new", "work", "--top"])
+        self.assertEqual(groups, {"work"})
+
     def test_activate_flashes_when_it_cannot(self):
         pk._flash.update(at=0, text="")
         run = mock.Mock(return_value=mock.Mock(returncode=2, stdout="", stderr="unknown command"))

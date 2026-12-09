@@ -68,7 +68,7 @@ is a proposal on the panel.
 | `schedule.slots.rebuild` / `propose` | 09:30 13:30 17:30 / 11:00 15:00 | local times; `on_start` rebuilds at once |
 | `schedule.hourly` / `weekly_review` | true / Monday 10:00 | health and learning ticks |
 | `notify.banner` / `quiet_hours` | `none` / [] | as in bot-secretary; the planner never pushes |
-| `handoff.enabled` / `group` / `cwd` / `rules` / `tickets` | off / `now` / `~` / … / — | "Hand to agent" (claude-mux) |
+| `handoff.enabled` / `group` / `cwd` / `rules` / `tickets` | off / — / `~` / … / — | "Hand to agent" (claude-mux); no group = next to the bot's tab, a named one is made if missing |
 | `handoff.ask_tab_state` | true (Recommended) | the handed-off tab is asked to load `tab-state` and keep its tab note current (only when claude-mux has `tab note`) |
 | `mux.name` / `panel_tab` / `open_panel` | `planner` / `planner panel` / true | tab names in claude-mux |
 | `panel.port` / `panel.key` | 8772 / generated, in `.secrets.json` | `http://127.0.0.1:<port>/?k=<key>` |

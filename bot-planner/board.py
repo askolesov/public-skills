@@ -102,6 +102,11 @@ def load(path):
 
 
 def save(path, b):
+    """Validate and write; `built` is stamped here, in local time like the panel's clicks, whatever the
+    rebuild wrote (a UTC `built` kept "Rebuild now" locked for hours east of UTC)."""
+    if isinstance(b, dict):
+        from common import now_iso
+        b["built"] = now_iso()
     problems = check(b)
     if problems:
         raise ValueError("; ".join(problems))

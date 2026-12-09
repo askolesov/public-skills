@@ -79,7 +79,7 @@ this session are fine** (a dialog or plain questions); once running, every quest
 | `notify.push_for` | `["urgent","dm"]` | which new asks also push at once |
 | `notify.escalate_after_min` | 15 | one push when asks wait this long and the panel was not opened; 0 = off |
 | `notify.quiet_hours` | [] | `["22:00","08:00"]`: no banners or pushes then, except urgent |
-| `handoff.enabled` / `group` / `cwd` / `rules` / `tickets` | off / `now` / — / … / — | "Hand to agent" (claude-mux) |
+| `handoff.enabled` / `group` / `cwd` / `rules` / `tickets` | off / — / — / … / — | "Hand to agent" (claude-mux); no group = next to the bot's tab, a named one is made if missing |
 | `handoff.ask_tab_state` | true (Recommended) | the handed-off tab is asked to load `tab-state` and keep its tab note current (only when claude-mux has `tab note`) |
 | `mux.name` / `panel_tab` / `open_panel` | `secretary` / `secretary panel` / true | tab names in claude-mux |
 | `panel.port` / `panel.key` | 8771 / generated, in `.secrets.json` | the panel, `http://127.0.0.1:<port>/?k=<key>` |
@@ -241,7 +241,7 @@ cursor. Every time — a bot that forgets to restart its waiter is deaf.
    and keep its status true as the work moves.`; unticked: `No ticket.`), **Language** (`Write everything —
    commits, PR text, comments, messages — in the language of where it goes: the thread, PR or ticket it belongs
    to.`, or the fixed `language`), **Rules** (`handoff.rules`).
-6. **Then:** `python3 $S/notify.py face --summary "<last thing done>"` (writes `$D/status.json`; the panel's tab
+6. **Then:** `python3 $S/notify.py face -` with the last thing done on stdin (writes `$D/status.json`; the panel's tab
    note shows the open count by itself); restart the waiter with `--ack <cursor>`.
 
 ## 5. Data folder (`~/bots/secretary/`, a local git repo — never pushed)

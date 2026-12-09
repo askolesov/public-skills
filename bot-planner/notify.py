@@ -5,6 +5,7 @@
   python3 notify.py banner|push -                 the same, as JSON on stdin ({"title","message","url","urgent"}
                                                   / {"text","urgent"}): the form for any text from other people
   python3 notify.py face --summary "<last thing done>"   writes status.json
+  python3 notify.py face -                        the same, the summary as text on stdin
 
 Config `notify`:
   banner          "terminal-notifier" | "osascript" | "none"   (macOS; setup picks what is installed)
@@ -101,6 +102,9 @@ def face(summary):
 
 
 def main(argv):
+    if argv == ["face", "-"]:  # the summary as plain text on stdin
+        print(json.dumps(face(sys.stdin.read().strip()), ensure_ascii=False))
+        return 0
     if len(argv) == 2 and argv[1] == "-" and argv[0] in ("banner", "push"):
         # Text that came from other people goes in as JSON on stdin, never on the command line.
         d = json.loads(sys.stdin.read())

@@ -11,6 +11,7 @@ import datetime as dt
 import json
 import os
 import sys
+import tempfile
 
 SKILL = os.path.dirname(os.path.realpath(__file__))
 BOT = os.path.basename(SKILL)  # bot-secretary
@@ -127,11 +128,20 @@ def _ensure_dir(path):
 
 
 def save(path, data):
+    """Atomic, mode 600. Each write has its own temp file: the panel serves requests in threads, and two writers
+    sharing one `.tmp` name lost writes or failed with FileNotFoundError."""
     _ensure_dir(path)
-    fd = os.open(path + ".tmp", os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-    with os.fdopen(fd, "w") as f:
-        json.dump(data, f, ensure_ascii=False, indent=1 if path.endswith("config.json") else None)
-    os.replace(path + ".tmp", path)
+    fd, tmp = tempfile.mkstemp(dir=os.path.dirname(path) or ".", prefix=os.path.basename(path) + ".", suffix=".tmp")
+    try:
+        with os.fdopen(fd, "w") as f:
+            json.dump(data, f, ensure_ascii=False, indent=1 if path.endswith("config.json") else None)
+        os.replace(tmp, path)
+    except BaseException:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        raise
 
 
 def append_jsonl(path, obj):
