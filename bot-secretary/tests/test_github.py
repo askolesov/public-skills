@@ -69,6 +69,24 @@ class GithubTest(unittest.TestCase):
         rows = self.poll({"seeded": True}, FakeGh(requested=[item("x", 2)]))
         self.assertEqual(rows[0]["what"], "team_review_requested")
 
+    def test_team_request_once_per_day(self):
+        sub = {"seeded": True}
+        self.assertEqual(len(self.poll(sub, FakeGh(requested=[item("x", 2)]))), 1)
+        # a push re-sends the team request: updated_at moves, but it is the same PR within 24 h
+        again = FakeGh(requested=[item("x", 2, updated="2026-12-06T11:30:00Z")])
+        self.assertEqual(self.poll(sub, again), [])
+        # a day later it comes once more
+        later = FakeGh(requested=[item("x", 2, updated="2026-12-07T12:30:00Z")])
+        rows = github.poll(sub, run=later, now=lambda: "2026-12-07T12:30:00Z", conf=self.conf)
+        self.assertEqual([r["what"] for r in rows], ["team_review_requested"])
+
+    def test_direct_request_not_deduped_by_team_rule(self):
+        sub = {"seeded": True}
+        self.poll(sub, FakeGh(requested=[item("x", 2)]))
+        upd = item("x", 2, updated="2026-12-06T11:30:00Z")
+        rows = self.poll(sub, FakeGh(requested=[upd], mine_user=[upd]))
+        self.assertEqual([r["what"] for r in rows], ["review_requested"])
+
     def test_first_poll_seeds_old_requests_silently(self):
         old = item("x", 3, updated="2026-11-01T00:00:00Z")
         fresh = item("x", 4, updated="2026-12-05T00:00:00Z")

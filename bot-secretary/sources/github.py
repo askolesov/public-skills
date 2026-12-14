@@ -2,7 +2,8 @@
 
 Events: {"kind":"github","what":"review_requested"|"team_review_requested"|"ci_failed"|"ci_passed"|"review", ...}.
 The first poll records what is already there and reports only review requests updated in the last `fresh_days`
-days, so a start does not flood the panel with every old request. Needs `gh`, logged in (`gh auth login`).
+days, so a start does not flood the panel with every old request. A team review request comes at most once per
+PR a day: every push re-sends it. Needs `gh`, logged in (`gh auth login`).
 Config `sources.github`: every (120), fresh_days (3), repos (["owner/repo", "owner/*"]; empty = every repo).
 """
 import copy
@@ -88,6 +89,9 @@ def _poll(sub, run, now, fresh_days, repos):
     cutoff = (datetime.strptime(now(), "%Y-%m-%dT%H:%M:%SZ") - timedelta(days=fresh_days)).strftime(
         "%Y-%m-%dT%H:%M:%SZ")
     seen = sub.setdefault("requests", {})
+    day_ago = (datetime.strptime(now(), "%Y-%m-%dT%H:%M:%SZ") - timedelta(days=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    team = {r: at for r, at in sub.get("team_sent", {}).items() if at > day_ago}
+    sub["team_sent"] = team
     mine = {pr_ref(i["html_url"]) for i in search(run, "is:pr+is:open+user-review-requested:@me")}
     for i in search(run, "is:pr+is:open+review-requested:@me"):
         ref = pr_ref(i["html_url"])
@@ -96,6 +100,10 @@ def _poll(sub, run, now, fresh_days, repos):
         seen[ref] = i["updated_at"]
         if first and i["updated_at"] < cutoff:
             continue
+        if ref not in mine:  # a push re-sends a team request: one per PR a day is enough
+            if team.get(ref, "") > day_ago:
+                continue
+            team[ref] = now()
         rows.append({"kind": NAME, "source": NAME,
                      "what": "review_requested" if ref in mine else "team_review_requested",
                      "pr": ref, "url": i["html_url"], "title": i["title"], "author": i["user"]["login"],
