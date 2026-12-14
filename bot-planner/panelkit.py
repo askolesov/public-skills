@@ -59,6 +59,7 @@ a{color:inherit}
 .sent{opacity:.75}
 .working{margin-top:8px;padding:6px 10px;border-radius:8px;background:var(--soft);font-size:13px}
 .top .working{margin:0}
+.working form.undo{display:inline;margin-left:8px}.working form.undo button{padding:1px 10px;font-size:12px}
 .failed{margin-top:8px;padding:6px 10px;border-radius:8px;background:var(--redsoft);font-size:13px}
 .flash{background:var(--redsoft);border:1px solid var(--red);border-radius:8px;padding:6px 10px;margin:10px 0}
 form.sending button{opacity:.4;pointer-events:none}
@@ -197,12 +198,51 @@ def back_to(referer, key):
 
 # ---- clicks and locks ----------------------------------------------------------------------------------------
 
+def live(answers):
+    """The answer rows that still stand: an Undo row ({"ask_id", "undo": true}) cancels the click on the same
+    card before it; the Undo rows themselves are left out."""
+    out = []
+    for r in answers:
+        if r.get("undo"):
+            out = [x for x in out if x.get("ask_id") != r.get("ask_id")]
+        else:
+            out.append(r)
+    return out
+
+
+def undone_text(answers, ask_id):
+    """The text of this card's click that was just undone, so the card comes back with it typed in."""
+    rows = [r for r in answers if r.get("ask_id") == ask_id]
+    if not rows or not rows[-1].get("undo"):
+        return ""
+    clicks = [r for r in rows if not r.get("undo")]
+    return (clicks[-1].get("text") or "") if clicks else ""
+
+
+def unread(answers, ask_id, read):
+    """Can this card's click still be undone: it stands (not undone), and the waiter has not read it yet (its
+    line is at or after the panel source's `read` in cursors.json)?"""
+    rows = [(i, r) for i, r in enumerate(answers) if r.get("ask_id") == ask_id]
+    return bool(rows) and not rows[-1][1].get("undo") and rows[-1][0] >= read
+
+
+def panel_read(cursors_path):
+    """How far the waiter has read panel/answers.jsonl (cursors.json → panel.read)."""
+    from common import load
+    sub = load(cursors_path, {}).get("panel", {})
+    return int(sub.get("read", sub.get("offset", 0)))
+
+
+def undo_row(ask_id):
+    return {"ask_id": ask_id, "undo": True}
+
+
 def pending_asks(open_asks, answers):
     """Answers the session has not handled yet, for asks still open: {ask_id: answer row}. An answer counts
-    until the ask closes, or until the session sets `reopened` on it (it asked again)."""
+    until the ask closes, until the session sets `reopened` on it (it asked again), or until it is undone."""
     open_by_id = {a["id"]: a for a in open_asks}
     out = {}
-    for r in answers:
+    for r in live(answers):
         a = open_by_id.get(r.get("ask_id"))
         if a and r.get("at", "") >= a.get("reopened", a.get("created", "")):
             out[a["id"]] = r
@@ -235,13 +275,16 @@ def chosen_label(a, r):
     return next((o.get("label") for o in (a or {}).get("options") or [] if o.get("action") == choice), choice)
 
 
-def working(bot, label, r=None):
+def working(bot, label, r=None, undo=None):
     """The lock a click puts on its card until the bot handles it: "⏳ Secretary is working on: <b>Send — “text”</b>
-    · since 14:02"."""
+    · since 14:02". `undo` = (key, ask_id) while the bot has not read the click yet: an Undo button that gives
+    the card back, the text still typed in. Clicks wait a little before the bot reads them, for this."""
     r = r or {}
     text = f" — “{r['text']}”" if r.get("text") else ""
     since = f' <span class="meta">· since {E(r["at"][11:16])}</span>' if r.get("at") else ""
-    return f'<div class="working">⏳ {E(bot.capitalize())} is working on: <b>{E(label + text)}</b>{since}</div>'
+    button = (f'<form class="undo" method="post" action="/undo?k={E(undo[0])}"><input type="hidden" name="ask_id" '
+              f'value="{E(undo[1])}"><button>Undo</button></form>' if undo else "")
+    return f'<div class="working">⏳ {E(bot.capitalize())} is working on: <b>{E(label + text)}</b>{since}{button}</div>'
 
 
 def failed(error):
@@ -254,10 +297,11 @@ def ticket_box(checked):
     return f'<label><input type="checkbox" name="ticket" value="1"{" checked" if checked else ""}> ticket</label>'
 
 
-def ask_card(a, key, bot, sent=None, handoff=True):
+def ask_card(a, key, bot, sent=None, handoff=True, undo=False, draft=""):
     """One ask: title, meta (from · time · auto at · open), body, diagram; buttons with the recommended one first
     and dark, a free-text answer and, with `handoff`, "Hand to agent" with its ticket box (pre-ticked when the ask
-    has `ticket: true`). After a click, until handled: the lock instead of the buttons."""
+    has `ticket: true`). After a click, until handled: the lock instead of the buttons, with Undo while `undo`
+    (the bot has not read the click yet); after an Undo, `draft` is the text that click carried."""
     opts = list(enumerate(a.get("options") or []))
     rec = rec_index(a)
     opts.sort(key=lambda io: io[0] != rec)
@@ -272,7 +316,8 @@ def ask_card(a, key, bot, sent=None, handoff=True):
             f'<div class="body">{md(a.get("body") or "")}</div>{mermaid}')
     urgent = " urgent" if a.get("urgent") else ""
     if sent:
-        return f'<div class="ask sent{urgent}">{head}{working(bot, chosen_label(a, sent), sent)}</div>'
+        lock = working(bot, chosen_label(a, sent), sent, (key, a["id"]) if undo else None)
+        return f'<div class="ask sent{urgent}">{head}{lock}</div>'
     hand = (f'<div class="opts handoff">{ticket_box(a.get("ticket"))}'
             f'<button name="choice" value="agent">Hand to agent</button>'
             f'<span class="meta">a new tab owns it; the text above goes along as instructions</span></div>'
@@ -282,25 +327,25 @@ def ask_card(a, key, bot, sent=None, handoff=True):
             # Enter in the text box submits the form's first button: this one, "Answer" — never the recommended
             # action (it stays in the page, off screen, so every browser counts it as the default button).
             f'<button name="choice" value="free" tabindex="-1" aria-hidden="true" class="enter"></button>{head}'
-            f'<div class="opts">{buttons}<input type="text" name="text" placeholder="or answer in your words">'
+            f'<div class="opts">{buttons}<input type="text" name="text" value="{E(draft)}" placeholder="or answer in your words">'
             f'<button name="choice" value="free">Answer</button></div>{hand}</form>')
 
 
-def hand_form(key, ask_id, bot, ticket=False, sent=None, error=""):
+def hand_form(key, ask_id, bot, ticket=False, sent=None, error="", undo=False):
     """"Hand to agent" for something that is not an ask (a board item): instructions, ticket box, button —
     the same order as on an ask card. While the click is unhandled, the lock; after a failed handoff, why."""
     if sent:
-        return working(bot, chosen_label(None, sent), sent)
+        return working(bot, chosen_label(None, sent), sent, (key, ask_id) if undo else None)
     return (f'{failed(error)}<form class="hand" method="post" action="/answer?k={E(key)}">'
             f'<input type="hidden" name="ask_id" value="{E(ask_id)}">'
             f'<input type="text" name="text" placeholder="instructions for the agent (optional)">'
             f'{ticket_box(ticket)}<button name="choice" value="agent">Hand to agent</button></form>')
 
 
-def button_form(key, ask_id, choice, label, bot, sent=None):
+def button_form(key, ask_id, choice, label, bot, sent=None, undo=False):
     """A one-button action (the planner's Rebuild now): the button, or the lock while it is unhandled."""
     if sent:
-        return working(bot, label, sent)
+        return working(bot, label, sent, (key, ask_id) if undo else None)
     return (f'<form method="post" action="/answer?k={E(key)}"><input type="hidden" name="ask_id" '
             f'value="{E(ask_id)}"><button name="choice" value="{E(choice)}">{E(label)}</button></form>')
 
@@ -352,7 +397,7 @@ def refresh_js(key):
     return ('<script>const K=' + json.dumps(key) + ';const Q="k="+encodeURIComponent(K);'
             'const live=()=>document.getElementById("live");'
             'const busy=()=>[...document.querySelectorAll("#live input[type=text]")]'
-            '.some(i=>i.value||i===document.activeElement);'
+            '.some(i=>i.value!==i.defaultValue||i===document.activeElement);'
             'let last=live().innerHTML;'
             'function swap(html){const d=new DOMParser().parseFromString(html,"text/html");'
             'const n=d.getElementById("live");if(!n)return;document.title=d.title;'

@@ -188,14 +188,23 @@ class PanelTest(unittest.TestCase):
         self.put_board()
         panel.handle_post(f"/answer?k={KEY}", "ask_id=item%3At1&choice=agent&ticket=1", KEY)
         html = panel.render(KEY, view="now")
-        self.assertNotIn('value="item:t1"', html)
+        self.assertNotIn('value="item:t1"><input type="text"', html)  # no Hand to agent form, only the lock
         self.assertIn("Planner is working on: <b>Hand to agent · with ticket</b>", html)
+        self.assertIn('action="/undo?k=', html)  # the waiter has not read it yet
         panel.handle_post(f"/answer?k={KEY}", "ask_id=item%3At1&choice=agent", KEY)  # a second click
         self.assertEqual(len(common.read_jsonl(panel.ANSWERS)), 1)
         common.append_jsonl(panel.HANDOFFS, {"item": "t1", "at": "2099-01-01T00:00:00+04:00", "error": "tab died"})
         html = panel.render(KEY, view="now")
         self.assertIn('value="item:t1"', html)
         self.assertIn("Last handoff failed: tab died", html)
+
+    def test_item_click_undone_before_read(self):
+        self.put_board()
+        panel.handle_post(f"/answer?k={KEY}", "ask_id=item%3At1&choice=agent&text=use+staging", KEY)
+        panel.handle_post(f"/undo?k={KEY}", "ask_id=item%3At1", KEY)
+        html = panel.render(KEY, view="now")
+        self.assertIn('value="item:t1"><input type="text"', html)  # the form is back
+        self.assertNotIn("Planner is working on", html)
 
     def test_proposal_click_locks_card_while_open(self):
         self.put_board()

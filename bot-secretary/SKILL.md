@@ -83,6 +83,7 @@ this session are fine** (a dialog or plain questions); once running, every quest
 | `handoff.ask_tab_state` | true (Recommended) | the handed-off tab is asked to load `tab-state` and keep its tab note current (only when claude-mux has `tab note`) |
 | `mux.name` / `panel_tab` / `open_panel` | `secretary` / `secretary panel` / true | tab names in claude-mux |
 | `panel.port` / `panel.key` | 8771 / generated, in `.secrets.json` | the panel, `http://127.0.0.1:<port>/?k=<key>` |
+| `panel.undo_seconds` | 30 | a click waits this long before the waiter reads it; until then its card shows Undo |
 | `schedule.hourly` / `weekly_review` | true / Monday 10:00 | timer events |
 | `data_dir`, `backup.dir`, `backup.mount_command` | `~/bots/secretary`, —, — | where the bot's state lives (asked at setup; any folder) and its bundle backup |
 
@@ -147,6 +148,9 @@ each source on its interval and exits with one line `{"events": [...], "cursor":
 "notes": [...]}`. Built-in event kinds:
 
 - `panel` — a click: `ask_id`, `choice` (an option's action, `free`, or `agent`), `text`, `ticket` on `agent`.
+  A click reaches the session only after `panel.undo_seconds`; until the waiter reads it the card offers Undo, and an
+  undone click never arrives. `undo: true` = an Undo that crossed with its click (the click came in an earlier
+  batch): if its action is not done yet, don't do it and reopen the ask; if it is, say so on the ask.
 - `slack` — `why` (dm / mention / thread), `author`, `bot`, 400 chars of `text`, `permalink`, `thread_ts`, `topics`.
 - `github` — `what`: `review_requested` / `team_review_requested` / `ci_failed` / `ci_passed` / `review`; `pr`, `url`.
 - `tick` — `hourly`, `weekly-review`.

@@ -37,6 +37,7 @@ BOARD = os.path.join(DATA, "board.json")
 VIEWS = ("now", "tree", "timeline")
 STATUS = os.path.join(DATA, "status.json")
 HANDOFFS = os.path.join(DATA, "handoffs.jsonl")
+CURSORS = os.path.join(DATA, "cursors.json")
 BOT = "planner"
 E = pk.E
 _flash = pk._flash
@@ -70,7 +71,7 @@ def pending(b=None):
         if r.get("item"):
             logged[r["item"]] = max(logged.get(r["item"], ""), r.get("at", ""))
     built = (b or {}).get("built", "")
-    for r in answers:
+    for r in pk.live(answers):
         aid, at = r.get("ask_id", ""), r.get("at", "")
         if aid.startswith("item:"):
             if logged.get(aid[5:], "") < at and pk.age(at) < ITEM_WAIT:
@@ -138,12 +139,18 @@ def has_ticket(item):
     return any(link.get("kind") in TICKET_KINDS for link in item.get("links") or [])
 
 
+def can_undo(aid):
+    """The click on this card stands and the waiter has not read it yet: the lock offers Undo."""
+    return pk.unread(read_jsonl(ANSWERS), aid, pk.panel_read(CURSORS))
+
+
 def hand_form(i, key, sent=None, error=""):
     """"Hand to agent" for one item (a new Claude tab owns it; the ticket box is ticked when it has no ticket),
     the lock while the click is unhandled, the error after a failed handoff."""
     if not key or i.get("status") == "done":
         return ""
-    return pk.hand_form(key, f"item:{i['id']}", BOT, not has_ticket(i), sent, error)
+    aid = f"item:{i['id']}"
+    return pk.hand_form(key, aid, BOT, not has_ticket(i), sent, error, undo=bool(sent) and can_undo(aid))
 
 
 def goto_form(tab, key):
@@ -227,8 +234,12 @@ def render(key, view="now", q=None):
         ctx = (live_tabs(), handed(), sent, failed_handoffs()) if key and hand else None
         body = {"now": view_now, "tree": view_tree, "timeline": view_timeline, "item": view_item}[view](b, key, q, ctx)
         built = f'<span class="meta">built {E(b["built"][5:16].replace("T", " "))}</span>'
-    top = built + pk.button_form(key, "rebuild", "rebuild", "Rebuild now", BOT, sent.get("rebuild"))
-    cards = pk.needs_you(pk.ask_card(a, key, BOT, sent.get(a["id"]), handoff=False) for a in open_asks)
+    top = built + pk.button_form(key, "rebuild", "rebuild", "Rebuild now", BOT, sent.get("rebuild"),
+                                undo=bool(sent.get("rebuild")) and can_undo("rebuild"))
+    answers = read_jsonl(ANSWERS)
+    cards = pk.needs_you(pk.ask_card(a, key, BOT, sent.get(a["id"]), handoff=False,
+                                     undo=bool(sent.get(a["id"])) and can_undo(a["id"]),
+                                     draft=pk.undone_text(answers, a["id"])) for a in open_asks)
     return pk.page(BOT, key, len(open_asks), load(STATUS, {}).get("summary", ""),
                    f'{cards}<nav class="tabs">{tabs}</nav>{body}', top=top, css=CSS)
 
@@ -243,7 +254,7 @@ def handle_get(path, key):
 
 def handle_post(path, body, key, referer=""):
     route = pk.route(path)
-    if not pk.ok_key(path, key) or route not in ("/answer", "/seen", "/goto"):
+    if not pk.ok_key(path, key) or route not in ("/answer", "/seen", "/goto", "/undo"):
         return 403, "forbidden"
     if route == "/seen":
         pk.mark_seen(SEEN)
@@ -255,6 +266,12 @@ def handle_post(path, body, key, referer=""):
     if not form.get("ask_id"):
         return 400, "no ask_id"
     aid = form["ask_id"]
+    if route == "/undo":
+        if can_undo(aid):
+            append_jsonl(ANSWERS, {**pk.undo_row(aid), "at": now_iso()})
+        else:
+            pk.flash("Too late to undo: the planner already read that click.")
+        return 303, pk.back_to(referer, key)
     stale = not (aid == "rebuild" or aid.startswith("item:") or any(a["id"] == aid for a in asks.open_asks()))
     if stale or aid in pending(boardlib.load(BOARD)):
         return 303, pk.back_to(referer, key)  # a second click or a stale page: one action per card

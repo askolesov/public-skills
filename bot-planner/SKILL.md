@@ -72,6 +72,7 @@ is a proposal on the panel.
 | `handoff.ask_tab_state` | true (Recommended) | the handed-off tab is asked to load `tab-state` and keep its tab note current (only when claude-mux has `tab note`) |
 | `mux.name` / `panel_tab` / `open_panel` | `planner` / `planner panel` / true | tab names in claude-mux |
 | `panel.port` / `panel.key` | 8772 / generated, in `.secrets.json` | `http://127.0.0.1:<port>/?k=<key>` |
+| `panel.undo_seconds` | 30 | a click waits this long before the waiter reads it; until then its card shows Undo |
 | `data_dir`, `backup.dir`, `backup.mount_command` | `~/bots/planner`, —, — | where the bot's state lives (asked at setup; any folder) and its bundle backup |
 
 ### The config folder (`~/.config/bot/`)
@@ -139,6 +140,9 @@ Bash `run_in_background`; one at a time. On start it commits `$D` (and bundles i
   `weekly-review`. A slot missed while down fires once.
 - `panel` — a click: `ask_id` (`rebuild` for the Rebuild-now button, `item:<id>` for an item's "Hand to agent",
   else a proposal's id), `choice`, `text`, and `ticket` (true/false) on `agent`.
+  A click arrives only after `panel.undo_seconds`; until the waiter reads it the card offers Undo, and an undone
+  click never arrives. `undo: true` = an Undo that crossed with its click (handled in an earlier batch): if it is
+  not done yet, don't do it; if it is, say so.
 - `secretary` — up to 50 new lines from bot-secretary's `handled` / `digest` / `asks` logs.
 - Local sources (`$C/sources/*.py`) add their own kinds; `notes` lists their handling notes. The interface is
   the one in bot-secretary's SKILL.md and `waiter.py`'s docstring: `NAME`, `EVERY`, `LoginNeeded`, `login()`,

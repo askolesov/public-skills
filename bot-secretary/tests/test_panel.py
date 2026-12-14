@@ -21,7 +21,8 @@ class PanelTest(unittest.TestCase):
         d = self.tmp.name
         for obj, name, path in ((asks, "FILE", "asks.jsonl"), (panel, "ANSWERS", "panel/answers.jsonl"),
                                 (panel, "SEEN", "panel/seen.json"), (panel, "HANDLED", "handled.jsonl"),
-                                (panel, "DIGEST", "digest.jsonl"), (panel, "STATUS", "status.json")):
+                                (panel, "DIGEST", "digest.jsonl"), (panel, "STATUS", "status.json"),
+                                (panel, "CURSORS", "cursors.json")):
             p = mock.patch.object(obj, name, os.path.join(d, path))
             p.start()
             self.addCleanup(p.stop)
@@ -137,6 +138,26 @@ class PanelTest(unittest.TestCase):
         self.assertIn('value="skip"', html)  # the other ask keeps its buttons
         asks.update("a-1", {"reopened": "9999"})  # the session asked again
         self.assertIn('value="send"', panel.render(KEY))
+
+    def test_undo_before_the_waiter_reads(self):
+        asks.add({"key": "1", "title": "x", "options": [{"label": "Send it", "action": "send"}]})
+        panel.handle_post(f"/answer?k={KEY}", "ask_id=a-1&choice=send&text=after+lunch", KEY)
+        self.assertIn('action="/undo?k=', panel.render(KEY))
+        panel.handle_post(f"/undo?k={KEY}", "ask_id=a-1", KEY)
+        html = panel.render(KEY)
+        self.assertIn('value="send"', html)  # the buttons are back
+        self.assertIn('value="after lunch"', html)  # with the text still typed in
+        panel.handle_post(f"/answer?k={KEY}", "ask_id=a-1&choice=send&text=after+lunch+and+cc+Mike", KEY)
+        self.assertEqual([r.get("undo", False) for r in common.read_jsonl(panel.ANSWERS)], [False, True, False])
+
+    def test_no_undo_once_the_waiter_read_it(self):
+        asks.add({"key": "1", "title": "x", "options": [{"label": "Send it", "action": "send"}]})
+        panel.handle_post(f"/answer?k={KEY}", "ask_id=a-1&choice=send", KEY)
+        common.save(panel.CURSORS, {"panel": {"read": 1}})
+        self.assertNotIn('action="/undo?k=', panel.render(KEY))
+        panel.handle_post(f"/undo?k={KEY}", "ask_id=a-1", KEY)
+        self.assertEqual(len(common.read_jsonl(panel.ANSWERS)), 1)
+        self.assertIn("Too late to undo", panel.render(KEY))
 
     def test_handoff_label(self):
         asks.add({"key": "1", "title": "x"})
